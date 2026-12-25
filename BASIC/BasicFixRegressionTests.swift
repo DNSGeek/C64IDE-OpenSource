@@ -434,3 +434,86 @@ final class DiskEntryTests: XCTestCase {
         XCTAssertEqual(saved.excludes, ["*.tmp"])
     }
 }
+
+// MARK: - Plus/4 and Commander X16 Targets
+
+final class RunTargetRoutingTests: XCTestCase {
+
+    func test_every_machine_routes_to_its_own_emulator() {
+        let expected: [(BasicMachine, RunTarget)] = [
+            (.c64, .viceX64sc), (.c128, .viceX128), (.vic20, .viceXvic), (.pet, .viceXpet),
+            (.plus4, .viceXplus4), (.mega65, .xemu), (.x16, .x16emu),
+        ]
+        for (machine, target) in expected {
+            XCTAssertEqual(RunTarget.preferred(forLoadAddress: 0x0801, machine: machine,
+                                               c64Preference: .viceX64sc), target)
+        }
+    }
+
+    func test_plugin_machine_names_are_recognised() {
+        XCTAssertEqual(BasicMachine(rawValue: "plus4"), .plus4)
+        XCTAssertEqual(BasicMachine(rawValue: "x16"), .x16)
+    }
+
+    func test_x16emu_has_no_debugger_but_xplus4_does() {
+        XCTAssertFalse(RunTarget.x16emu.isDebuggable)
+        XCTAssertTrue(RunTarget.viceXplus4.isDebuggable)
+    }
+}
+
+final class EmulatorPathTests: XCTestCase {
+
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let binary = folder.appendingPathComponent("x16emu")
+        try Data().write(to: binary)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func x16Errors(_ path: String) -> [String] {
+        let config = BuildConfiguration()
+        config.x16emuPath = path
+        return config.validatePaths(for: .x16emu).filter { $0.contains("x16emu") }
+    }
+
+    func test_x16emu_path_may_be_the_binary_or_its_folder() {
+        XCTAssertEqual(x16Errors(folder.path), [])
+        XCTAssertEqual(x16Errors(folder.appendingPathComponent("x16emu").path), [])
+    }
+
+    func test_missing_x16emu_is_reported() {
+        XCTAssertEqual(x16Errors("").count, 1)
+        XCTAssertEqual(x16Errors("/nowhere/x16emu").count, 1)
+    }
+
+    func test_new_paths_survive_saving_and_old_files_still_load() throws {
+        let config = BuildConfiguration()
+        config.x16emuPath = "/a b/x16emu"
+        config.xplus4Path = "/c/xplus4"
+        let copy = try JSONDecoder().decode(BuildConfiguration.self, from: JSONEncoder().encode(config))
+        XCTAssertEqual(copy.x16emuPath, "/a b/x16emu")
+        XCTAssertEqual(copy.xplus4Path, "/c/xplus4")
+
+        let old = try JSONDecoder().decode(BuildConfiguration.self, from: Data(#"{"xpetPath":"/p"}"#.utf8))
+        XCTAssertEqual(old.xpetPath, "/p")
+        XCTAssertEqual(old.xplus4Path, BuildConfiguration().xplus4Path)
+    }
+}
+
+final class X16ArgumentTests: XCTestCase {
+
+    /// x16emu splits the -prg value at the first comma.
+    func test_folder_with_a_comma_stays_out_of_the_prg_argument() {
+        let prg = URL(fileURLWithPath: "/tmp/a, b/game.prg")
+        XCTAssertEqual(X16RunTarget.arguments(prgURL: prg, autoRun: true), ["-prg", "./game.prg", "-run"])
+        XCTAssertEqual(X16RunTarget.arguments(prgURL: prg, autoRun: false, extraArgs: ["-scale", "2"]),
+                       ["-prg", "./game.prg", "-scale", "2"])
+    }
+}

@@ -3,7 +3,7 @@ import AppKit
 
 // MARK: - VICERunTarget
 
-/// Runs a PRG in VICE (x64sc, x128 or xpet) and provides full debugger access
+/// Runs a PRG in VICE (x64sc, x128, xpet, xvic or xplus4) and provides full debugger access
 /// via the VICE remote text monitor protocol.
 ///
 /// Absorbs:
@@ -106,14 +106,16 @@ final class VICERunTarget: NSObject, @MainActor DebuggableTarget {
 
     init(emulator: RunTarget, config: BuildConfiguration) {
         precondition(emulator == .viceX64sc || emulator == .viceX128
-                     || emulator == .viceXpet || emulator == .viceXvic,
-                     "VICERunTarget only handles .viceX64sc, .viceX128, .viceXpet or .viceXvic")
+                     || emulator == .viceXpet || emulator == .viceXvic
+                     || emulator == .viceXplus4,
+                     "VICERunTarget only handles .viceX64sc, .viceX128, .viceXpet, .viceXvic or .viceXplus4")
         self.runTarget   = emulator
         self.buildConfig = config
         switch emulator {
         case .viceX128: self.binaryPath = config.x128Path
         case .viceXpet: self.binaryPath = config.xpetPath
         case .viceXvic: self.binaryPath = config.xvicPath
+        case .viceXplus4: self.binaryPath = config.xplus4Path
         default:        self.binaryPath = config.vicePath
         }
         super.init()
@@ -892,12 +894,15 @@ enum VICEResponseParser {
 // MARK: - RunTargetError
 
 enum RunTargetError: LocalizedError {
+    case notConfigured(String)
     case binaryNotFound(String)
     case networkUnreachable(String)
     case monitorTimeout
 
     var errorDescription: String? {
         switch self {
+        case .notConfigured(let name):
+            return "The \(name) path is not set. Choose it in Preferences, under Tool Paths."
         case .binaryNotFound(let path):    return "Emulator not found at: \(path)"
         case .networkUnreachable(let msg): return "Network error: \(msg)"
         case .monitorTimeout:              return "Monitor did not respond in time"

@@ -62,9 +62,10 @@ available from [gopherbrokesoftware.com](https://gopherbrokesoftware.com/).
 Send a freshly built program to any of:
 
 - **VirtualC64** — embedded, C64.
-- **VICE** — `x64sc` (C64), `x128` (C128 / BASIC 7.0), `xpet` (PET / BASIC 4.0)
-  and `xvic` (VIC-20 / Super Expander).
+- **VICE** — `x64sc` (C64), `x128` (C128 / BASIC 7.0), `xpet` (PET / BASIC 4.0),
+  `xvic` (VIC-20 / Super Expander) and `xplus4` (Plus/4, C16 / BASIC 3.5).
 - **xemu (xmega65)** — MEGA65 / BASIC 65.
+- **x16emu** - Commander X16.
 - **Ultimate 64** — real hardware over its REST API.
 - **MEGA65** — real hardware over `etherload`.
 
@@ -92,8 +93,9 @@ Send a freshly built program to any of:
   assembling and linking.
 - One or more of the supported emulators or hardware devices to run your
   programs:
-  - [VICE](https://vice-emu.sourceforge.io/) (`x64sc`, `x128`, `xpet`, `xvic`)
+  - [VICE](https://vice-emu.sourceforge.io/) (`x64sc`, `x128`, `xpet`, `xvic`, `xplus4`)
   - [xemu](https://github.com/lgblgblgb/xemu) (for MEGA65)
+  - [x16emu](https://github.com/X16Community/x16-emulator) (for Commander X16)
   - An Ultimate 64 or MEGA65 for on-hardware execution.
 
 ---

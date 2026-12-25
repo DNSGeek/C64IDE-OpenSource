@@ -440,9 +440,11 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
             // Tooltip reflects the current target. Re-evaluated each time the
             // toolbar asks for the item (on validation), so it stays accurate.
             let runsInXemu = XemuToolbarController.shouldReplaceViceRun
-            item.toolTip = runsInXemu
-                ? "Build and run in xemu (xmega65) (⌘R)"
-                : "Build and run in VICE (⌘R)"
+            switch RunTarget.forActiveDialect() {
+            case .xemu:   item.toolTip = "Build and run in xemu (xmega65) (⌘R)"
+            case .x16emu: item.toolTip = "Build and run in x16emu (⌘R)"
+            default:      item.toolTip = "Build and run in VICE (⌘R)"
+            }
             item.image = NSImage(
                 systemSymbolName: runsInXemu ? "play.rectangle.fill" : "play.fill",
                 accessibilityDescription: "Run")
@@ -877,7 +879,7 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
                 switch runTarget {
                 case .xemu:
                     XemuBuildPipeline.shared.runPRGWithDiskSupport(at: prgURL, autoRun: true, config: buildConfig)
-                case .vc64, .viceX64sc, .viceX128, .viceXpet, .viceXvic:
+                case .vc64, .viceX64sc, .viceX128, .viceXpet, .viceXvic, .viceXplus4, .x16emu:
                     let plan: DiskMountPlan? = {
                         guard let proj = ProjectManager.shared.activeProject,
                               let root = ProjectManager.shared.projectRoot,

@@ -60,12 +60,14 @@ struct BuildPreferencesView: View {
                     pathField(label: "VICE (x128)", path: $viewModel.x128Path)
                     pathField(label: "VICE (xpet)", path: $viewModel.xpetPath)
                     pathField(label: "VICE (xvic)", path: $viewModel.xvicPath)
+                    pathField(label: "VICE (xplus4)", path: $viewModel.xplus4Path)
                     pathField(label: "xemu (xmega65)", path: $viewModel.xemuPath)
+                    pathField(label: "x16emu (Commander X16)", path: $viewModel.x16emuPath)
                     pathField(label: "etherload", path: $viewModel.etherloadPath)
                     Text("etherload sends builds to real MEGA65 hardware; leave it blank to auto-detect. Host and extra flags live in Tools → MEGA65 Settings.")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundColor(.gray.opacity(0.7))
-                    Text("The active dialect picks the Run target: x128 for C128 (e.g. BASIC V7), xpet for PET (BASIC 4), xvic for VIC-20 (Super Expander), xemu for MEGA65 (BASIC 65). Everything else uses your C64 emulator below.")
+                    Text("The active dialect picks the Run target: x128 for C128 (e.g. BASIC V7), xpet for PET (BASIC 4), xvic for VIC-20 (Super Expander), xplus4 for Plus/4 and C16 (BASIC 3.5), xemu for MEGA65 (BASIC 65), x16emu for Commander X16. Everything else uses your C64 emulator below.")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundColor(.gray.opacity(0.7))
 
@@ -100,7 +102,7 @@ struct BuildPreferencesView: View {
                         .font(.system(.body, design: .monospaced))
                     Toggle("Generate listing file (.lst)", isOn: $viewModel.generateListing)
                         .font(.system(.body, design: .monospaced))
-                    Toggle("Auto-run in VICE after build", isOn: $viewModel.viceAutoRun)
+                    Toggle("Auto-run in VICE and x16emu after build", isOn: $viewModel.viceAutoRun)
                         .font(.system(.body, design: .monospaced))
                     Toggle("Strip whitespace when tokenizing BASIC", isOn: $viewModel.basicStripWhitespace)
                         .font(.system(.body, design: .monospaced))
@@ -308,7 +310,9 @@ class BuildPreferencesViewModel: ObservableObject {
     @Published var xpetPath: String
     @Published var xvicPath: String
     @Published var xvicSuperExpanderROM: String
+    @Published var xplus4Path: String
     @Published var xemuPath: String
+    @Published var x16emuPath: String
     @Published var etherloadPath: String
     @Published var generateDebugInfo: Bool
     @Published var generateListing: Bool
@@ -341,7 +345,9 @@ class BuildPreferencesViewModel: ObservableObject {
         self.xpetPath = config.xpetPath
         self.xvicPath = config.xvicPath
         self.xvicSuperExpanderROM = config.xvicSuperExpanderROM
+        self.xplus4Path = config.xplus4Path
         self.xemuPath = config.xemuPath
+        self.x16emuPath = config.x16emuPath
         self.etherloadPath = config.etherloadPath
         self.initialEtherloadPath = config.etherloadPath
         self.generateDebugInfo = config.generateDebugInfo
@@ -365,7 +371,7 @@ class BuildPreferencesViewModel: ObservableObject {
         // validate() shortly after init, which is harmless.
         let pathPublishers: [AnyPublisher<Void, Never>] = [
             $ca65Path, $ld65Path, $vicePath, $x128Path, $xpetPath, $xvicPath, $xemuPath,
-            $etherloadPath,
+            $xplus4Path, $x16emuPath, $etherloadPath,
             $kernalROM, $basicROM, $chargenROM, $xvicSuperExpanderROM,
         ].map { $0.map { _ in () }.eraseToAnyPublisher() }
 
@@ -391,7 +397,9 @@ class BuildPreferencesViewModel: ObservableObject {
         scratch.x128Path = x128Path
         scratch.xpetPath = xpetPath
         scratch.xvicPath = xvicPath
+        scratch.xplus4Path = xplus4Path
         scratch.xemuPath = xemuPath
+        scratch.x16emuPath = x16emuPath
         scratch.etherloadPath = etherloadPath
         scratch.autoDetect()
         ca65Path = scratch.ca65Path
@@ -400,7 +408,9 @@ class BuildPreferencesViewModel: ObservableObject {
         x128Path = scratch.x128Path
         xpetPath = scratch.xpetPath
         xvicPath = scratch.xvicPath
+        xplus4Path = scratch.xplus4Path
         xemuPath = scratch.xemuPath
+        x16emuPath = scratch.x16emuPath
         etherloadPath = scratch.etherloadPath
         validate()
     }
@@ -414,7 +424,9 @@ class BuildPreferencesViewModel: ObservableObject {
         config.xpetPath = xpetPath
         config.xvicPath = xvicPath
         config.xvicSuperExpanderROM = xvicSuperExpanderROM
+        config.xplus4Path = xplus4Path
         config.xemuPath = xemuPath
+        config.x16emuPath = x16emuPath
         if etherloadPath != initialEtherloadPath { config.etherloadPath = etherloadPath }
         config.generateDebugInfo = generateDebugInfo
         config.generateListing = generateListing
@@ -464,6 +476,18 @@ class BuildPreferencesViewModel: ObservableObject {
         }
         if !etherloadPath.isEmpty && !FileManager.default.isExecutableFile(atPath: etherloadPath) {
             validationMessages.append("etherload not found at \(etherloadPath)")
+        }
+        if !xplus4Path.isEmpty && !FileManager.default.isExecutableFile(atPath: xplus4Path) {
+            validationMessages.append("VICE xplus4 not found at \(xplus4Path)")
+        }
+        if !x16emuPath.isEmpty {
+            // Resolved through a scratch configuration so a folder is accepted
+            // here on the same terms as at launch.
+            let scratch = BuildConfiguration()
+            scratch.x16emuPath = x16emuPath
+            if !FileManager.default.isExecutableFile(atPath: scratch.x16emuBinaryPath) {
+                validationMessages.append("x16emu not found at \(scratch.x16emuBinaryPath)")
+            }
         }
         if !xemuPath.isEmpty && !FileManager.default.isExecutableFile(atPath: xemuPath) {
             validationMessages.append("xemu not found at \(xemuPath)")
