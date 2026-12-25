@@ -35,6 +35,10 @@ class BuildConfiguration: Codable {
     /// the VIC-20, e.g. the Super Expander.
     var xvicPath: String = "/Applications/VICE/xvic.app/Contents/MacOS/xvic"
 
+    /// Path to VICE xplus4 emulator (Plus/4, C16). Used when the active dialect
+    /// targets the Plus/4, i.e. BASIC 3.5.
+    var xplus4Path: String = "/Applications/VICE/xplus4.app/Contents/MacOS/xplus4"
+
     /// Optional VIC-20 Super Expander cartridge ROM image, passed to xvic as
     /// `-cartse`. Without it the VIC-20 boots with expansion RAM but no Super
     /// Expander keywords, so SE programs load and then fail with ?SYNTAX ERROR.
@@ -42,6 +46,20 @@ class BuildConfiguration: Codable {
 
     /// Path to xemu's MEGA65 emulator binary (xmega65).
     var xemuPath: String = "/usr/local/bin/xmega65"
+
+    /// Path to x16emu, the Commander X16 emulator, or to the folder holding it.
+    /// Empty by default: it ships as a zip with no standard install location.
+    var x16emuPath: String = ""
+
+    /// The x16emu binary `x16emuPath` refers to. x16emu is distributed as a
+    /// folder with the binary and its `rom.bin` side by side, so a path to
+    /// that folder is accepted too.
+    var x16emuBinaryPath: String {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: x16emuPath, isDirectory: &isDirectory),
+              isDirectory.boolValue else { return x16emuPath }
+        return (x16emuPath as NSString).appendingPathComponent("x16emu")
+    }
 
     /// Path to the MEGA65 `etherload` utility, used to send builds to real
     /// hardware. Empty means "auto-detect" — see `MEGA65Client.autoDetectPath()`.
@@ -78,6 +96,9 @@ class BuildConfiguration: Codable {
     /// Extra xemu (xmega65) launch arguments. Appended after auto-generated flags.
     var xemuExtraArgs: [String] = []
 
+    /// Extra x16emu launch arguments. Appended after auto-generated flags.
+    var x16emuExtraArgs: [String] = []
+
     /// Extra `etherload` arguments. Appended after the generated mode flags and
     /// before the PRG path. Flag spelling differs between etherload builds, so
     /// this is the escape hatch that avoids a code change.
@@ -88,7 +109,7 @@ class BuildConfiguration: Codable {
     /// reachable by broadcast on the same subnet.
     var mega65Host: String = ""
 
-    /// Auto-run program after loading in VICE.
+    /// Auto-run program after loading in VICE or x16emu.
     var viceAutoRun: Bool = true
 
     /// Strip unnecessary whitespace when tokenizing BASIC.
@@ -138,7 +159,9 @@ class BuildConfiguration: Codable {
         x128Path  = value(.x128Path,  x128Path)
         xpetPath  = value(.xpetPath,  xpetPath)
         xvicPath  = value(.xvicPath,  xvicPath)
+        xplus4Path = value(.xplus4Path, xplus4Path)
         xemuPath  = value(.xemuPath,  xemuPath)
+        x16emuPath = value(.x16emuPath, x16emuPath)
         etherloadPath = value(.etherloadPath, etherloadPath)
         xvicSuperExpanderROM = value(.xvicSuperExpanderROM, xvicSuperExpanderROM)
 
@@ -152,6 +175,7 @@ class BuildConfiguration: Codable {
 
         viceExtraArgs        = value(.viceExtraArgs, viceExtraArgs)
         xemuExtraArgs        = value(.xemuExtraArgs, xemuExtraArgs)
+        x16emuExtraArgs      = value(.x16emuExtraArgs, x16emuExtraArgs)
         etherloadExtraArgs   = value(.etherloadExtraArgs, etherloadExtraArgs)
         mega65Host           = value(.mega65Host, mega65Host)
         viceAutoRun          = value(.viceAutoRun, viceAutoRun)
@@ -265,6 +289,16 @@ class BuildConfiguration: Codable {
             if !xvicPath.isEmpty && !FileManager.default.isExecutableFile(atPath: xvicPath) {
                 errors.append("VICE (xvic) not found at: \(xvicPath)")
             }
+        case .viceXplus4:
+            if !xplus4Path.isEmpty && !FileManager.default.isExecutableFile(atPath: xplus4Path) {
+                errors.append("VICE (xplus4) not found at: \(xplus4Path)")
+            }
+        case .x16emu:
+            if x16emuPath.isEmpty {
+                errors.append("The x16emu path is not set. Choose it in Preferences, under Tool Paths.")
+            } else if !FileManager.default.isExecutableFile(atPath: x16emuBinaryPath) {
+                errors.append("x16emu not found at: \(x16emuBinaryPath)")
+            }
         case .xemu:
             if !xemuPath.isEmpty && !FileManager.default.isExecutableFile(atPath: xemuPath) {
                 errors.append("xemu (xmega65) not found at: \(xemuPath)")
@@ -353,6 +387,26 @@ class BuildConfiguration: Codable {
                 break
             }
         }
+
+        let xplus4Candidates = [
+            "/Applications/VICE/xplus4.app/Contents/MacOS/xplus4",
+            "/opt/homebrew/bin/xplus4",
+            "/usr/local/bin/xplus4",
+        ]
+        for path in xplus4Candidates {
+            if FileManager.default.isExecutableFile(atPath: path) {
+                xplus4Path = path
+                break
+            }
+        }
+
+        // x16emu - usually unzipped somewhere of the user's choosing, so a path
+        // that already works is kept and only a missing one is searched for.
+        if x16emuPath.isEmpty || !FileManager.default.isExecutableFile(atPath: x16emuBinaryPath),
+           let found = ExternalTool.locate("x16emu") {
+            x16emuPath = found
+        }
+
         // xemu — handles DEB package renaming and Homebrew/manual builds.
         let xemuCandidates = [
             "/opt/homebrew/bin/xmega65",

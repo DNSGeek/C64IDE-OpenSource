@@ -37,8 +37,9 @@ and the built-in asset editors.
 | macOS                                  | The app is built with Cocoa, AppKit and SwiftUI.                                                                                      |
 | `cc65` toolchain (`ca65`, `ld65`)      | Required for **all** assembly builds. `brew install cc65`.                                                                            |
 | VirtualC64 (built in)                  | Embedded C64 emulator. No binary needed, but it wants real C64 ROMs.                                                                  |
-| VICE (`x64sc`, `x128`, `xpet`, `xvic`) | Optional external emulators. `x128` is used for C128/BASIC 7.0 targets, `xpet` for PET/BASIC 4.0, `xvic` for VIC-20 (Super Expander). |
+| VICE (`x64sc`, `x128`, `xpet`, `xvic`, `xplus4`) | Optional external emulators. `x128` is used for C128/BASIC 7.0 targets, `xpet` for PET/BASIC 4.0, `xvic` for VIC-20 (Super Expander), `xplus4` for Plus/4 and C16/BASIC 3.5. |
 | xemu (`xmega65`)                       | Optional. Required to run MEGA65 / BASIC 65 programs.                                                                                 |
+| x16emu | Optional. Required to run Commander X16 programs. Keep its `rom.bin` in the same folder. |
 | Ultimate 64 / MEGA65 hardware          | Optional. Run over the network instead of an emulator.                                                                                |
 
 BASIC programs are tokenized directly by the IDE and do **not** require `cc65`.
@@ -48,8 +49,8 @@ BASIC programs are tokenized directly by the IDE and do **not** require `cc65`.
 1. Open **C64 IDE → Preferences…** (`⌘,`).
 2. Click **Auto-Detect Paths**. This searches Homebrew locations
    (`/opt/homebrew/bin`, `/usr/local/bin`), `~/.local/bin` and
-   `/Applications/VICE/…` for `ca65`, `ld65`, `x64sc`, `x128`, `xpet`, `xvic`
-   and `xmega65`, and fills in whatever it finds.
+   `/Applications/VICE/…` for `ca65`, `ld65`, `x64sc`, `x128`, `xpet`, `xvic`,
+   `xplus4`, `xmega65` and `x16emu`, and fills in whatever it finds.
 3. Fill in anything it missed with **Browse…**. Warnings appear in yellow
    underneath the fields and re-check themselves as you type.
 4. Under **C64 Emulator**, choose whether C64 targets run in **VirtualC64
@@ -397,11 +398,13 @@ documents. **Standard BASIC V2** is the default. Bundled dialects include:
 The chosen dialect changes more than highlighting: it also decides which
 emulator **Run** launches. A BASIC 7.0 program routes to VICE `x128`, a BASIC 65
 program to xemu, a BASIC 4.0 program to VICE `xpet`, a VIC-20 Super Expander
-program to VICE `xvic`, and everything else to your preferred C64 emulator.
+program to VICE `xvic`, a BASIC 3.5 program to VICE `xplus4`, a Commander X16
+program to x16emu, and everything else to your preferred C64 emulator.
 
 Routing follows the dialect's declared `machine`, because load addresses alone
 are ambiguous — PET BASIC 4 and the VIC-20 Super Expander both start at $0401,
-and Final Cartridge III shares $2001 with MEGA65 BASIC 65.
+Final Cartridge III shares $2001 with MEGA65 BASIC 65, and the X16 shares $0801
+with the C64.
 
 ### Plugin format
 
@@ -417,8 +420,8 @@ Plugins may also define assembler mnemonics, composite keywords (like
 `MOB SET`), and dialect-specific abbreviations.
 
 The optional `machine` field names the target machine — `c64`, `c128`, `vic20`,
-`pet` or `mega65` — and is what selects the emulator. A plugin that omits it
-(or names a machine the IDE has no target for, such as Plus/4) falls back to
+`pet`, `plus4`, `mega65` or `x16` — and is what selects the emulator. A plugin that omits it
+(or names a machine the IDE has no target for, such as the CBM-II) falls back to
 routing by load address.
 
 The submenu provides:
@@ -519,13 +522,30 @@ The run target is resolved in this order:
 
 1. A per-project emulator override, if set in Project Settings.
 2. The active dialect's declared machine — MEGA65 → xemu, C128 → VICE `x128`,
-   PET → VICE `xpet`, VIC-20 → VICE `xvic`, C64 → your preference below.
+   PET → VICE `xpet`, VIC-20 → VICE `xvic`, Plus/4 → VICE `xplus4`, X16 → x16emu, C64 → your
+   preference below.
 3. Failing that, the dialect's load address, for plugins that predate the
    `machine` field.
 4. Your global **Run C64 targets with** preference — VirtualC64 or VICE `x64sc`.
 
 Only the binary for the target you are actually launching is validated, so a
 missing `xpet` never blocks a C64 run.
+
+### Commander X16 specifics
+
+Set **Preferences → Tool Paths → x16emu** to the `x16emu` binary, or to the
+folder it was unzipped into. Its `rom.bin` has to stay next to it.
+
+The program is loaded with `-prg`, plus `-run` when auto-run is on. The build
+folder is the emulator's drive 8, so files your program loads belong there.
+x16emu cannot mount D64 or D81 images, so a project's disks are not attached,
+and it has no debugger support.
+
+### Assembly on other machines
+
+Built-in linker layouts load at $0801, the C64 and X16 BASIC start. To run
+assembly on the Plus/4, PET, VIC-20 or C128, put a linker
+configuration with that machine's load address next to the source as `C64.cfg`.
 
 ### VIC-20 specifics
 
@@ -562,7 +582,7 @@ rather than assembled, so there is no instruction-to-line mapping; if you press
    tells you the gutter breakpoints will apply from the next build on.
 
 Debugging requires a target with a monitor protocol: **VirtualC64**, **VICE
-x64sc**, **x128** and **xpet** support it. xemu and the hardware targets do not
+x64sc**, **x128**, **xpet** and **xplus4** support it. xemu, x16emu and the hardware targets do not
 — the IDE warns and runs without breakpoints.
 
 ### The debugger window
@@ -884,9 +904,9 @@ in mind for anything you would rather not share.
 
 | Section           | Contents                                                                                                                                                               |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tool Paths**    | `ca65`, `ld65`, VICE `x64sc` / `x128` / `xpet` / `xvic`, xemu `xmega65`. **Auto-Detect Paths** fills these in.                                                         |
+| **Tool Paths**    | `ca65`, `ld65`, VICE `x64sc` / `x128` / `xpet` / `xvic` / `xplus4`, xemu `xmega65`, `x16emu`. **Auto-Detect Paths** fills these in.                                                         |
 | **C64 Emulator**  | VirtualC64 (embedded) or VICE x64sc (external) for C64 targets.                                                                                                        |
-| **Build Options** | Generate debug info (.dbg) · Generate listing file (.lst) · Auto-run in VICE after build · Strip whitespace when tokenizing BASIC · Show example file on launch.       |
+| **Build Options** | Generate debug info (.dbg) · Generate listing file (.lst) · Auto-run in VICE and x16emu after build · Strip whitespace when tokenizing BASIC · Show example file on launch.       |
 | **VICE Emulator** | C64 model (PAL/NTSC variants, Drean, Japanese, C64 GS), SID model (6581, 8580, 8580 + digiboost), video standard (PAL 50 Hz / NTSC 60 Hz).                             |
 | **C64 ROMs**      | KERNAL, BASIC and Character ROM paths. Applied to VirtualC64 and VICE `x64sc` only — they are C64 images, so they are not handed to the VIC-20, PET or C128 emulators. |
 | **VIC-20**        | Super Expander cartridge ROM image, passed to xvic as `-cartse`.                                                                                                       |
@@ -1024,7 +1044,7 @@ to the MEGA65 OpenROMs, which are less accurate.
 
 **Run launches the wrong emulator.** A per-project override wins first, then the
 active dialect's machine (C128 → `x128`, MEGA65 → xemu, PET → `xpet`,
-VIC-20 → `xvic`), then your global preference. Check **Tools → BASIC Dialect**
+VIC-20 → `xvic`, Plus/4 → `xplus4`, X16 → x16emu), then your global preference. Check **Tools → BASIC Dialect**
 and Project Settings. A hand-written plugin with no `machine` field is routed by
 load address, which cannot tell a PET program from a VIC-20 Super Expander one —
 add `"machine": "vic20"` to fix it.

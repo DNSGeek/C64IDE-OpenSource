@@ -341,6 +341,13 @@ final class DiskEntry: ObservableObject, Identifiable {
     @Published var bootProgramName: String
     @Published var allowWrites:     Bool
 
+    // Manifest fields this window has no controls for. They are carried
+    // through unchanged: rebuilding the disk without them erased the project's
+    // asset folders, explicit files and excludes on every Save.
+    private let assetFolders:  [String]
+    private let explicitFiles: [DiskManifestEntry]
+    private let excludes:      [String]
+
     init(from disk: ProjectDisk) {
         self.id              = disk.id
         self.label           = disk.label
@@ -351,6 +358,9 @@ final class DiskEntry: ObservableObject, Identifiable {
         self.driveNumber     = disk.driveNumber
         self.bootProgramName = disk.bootProgramName ?? ""
         self.allowWrites     = disk.allowWrites
+        self.assetFolders    = disk.assetFolders
+        self.explicitFiles   = disk.explicitFiles
+        self.excludes        = disk.excludes
     }
 
     init(label: String, filename: String, format: DiskFormat,
@@ -365,6 +375,9 @@ final class DiskEntry: ObservableObject, Identifiable {
         self.driveNumber     = driveNumber
         self.bootProgramName = bootProgramName ?? ""
         self.allowWrites     = allowWrites
+        self.assetFolders    = []
+        self.explicitFiles   = []
+        self.excludes        = []
     }
 
     func toProjectDisk() -> ProjectDisk {
@@ -375,9 +388,9 @@ final class DiskEntry: ObservableObject, Identifiable {
             cbmDiskName:     cbmDiskName.uppercased(),
             cbmDiskID:       cbmDiskID.uppercased(),
             driveNumber:     driveNumber,
-            assetFolders:    [],
-            explicitFiles:   [],
-            excludes:        [],
+            assetFolders:    assetFolders,
+            explicitFiles:   explicitFiles,
+            excludes:        excludes,
             bootProgramName: bootProgramName.isEmpty ? nil : bootProgramName.uppercased(),
             allowWrites:     allowWrites
         )

@@ -28,11 +28,20 @@ class SpriteEditorWindowController: NSWindowController, NSWindowDelegate {
 
         let editor = SpriteEditorViewController()
         editor.onModified = { [weak self] in self?.isModified = true }
+        editor.onExported = { [weak self] in self?.isModified = false }
         window.contentViewController = editor
     }
 
-    /// Prompts the user to save changes before closing the window.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard promptToSaveIfNeeded() else { return false }
+        // Settled: quitting later must not ask about the same changes again.
+        isModified = false
+        return true
+    }
+
+    /// Warns about unexported changes before a close or quit. Returns true if
+    /// the caller may proceed.
+    func promptToSaveIfNeeded() -> Bool {
         guard isModified else { return true }
         let alert = NSAlert()
         alert.messageText = "You have unsaved changes in the Sprite Editor."
@@ -252,6 +261,8 @@ class SpriteEditorViewController: NSViewController, NSMenuItemValidation {
 
     /// Closure called when any editable state changes.
     var onModified: (() -> Void)?
+    /// The clipboard export is this editor's only way to save its work.
+    var onExported: (() -> Void)?
 
     // MARK: - Undo / Redo
 
@@ -699,7 +710,7 @@ class SpriteEditorViewController: NSViewController, NSMenuItemValidation {
     @objc private func copyExport(_ sender: Any?) {
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.setString(exportTextView.string, forType: .string)
+        if pb.setString(exportTextView.string, forType: .string) { onExported?() }
     }
 
     @objc private func clearSprite(_ sender: Any?) {

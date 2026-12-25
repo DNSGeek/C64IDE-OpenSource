@@ -105,6 +105,7 @@ final class ProjectManager {
 
         do {
             let project = try C64Project.load(from: url)
+            guard confirmClosingEditors() else { return false }
             activeProject = project
             projectURL = url
             isDirty = false
@@ -140,6 +141,8 @@ final class ProjectManager {
                 return false
             }
         }
+
+        guard confirmClosingEditors() else { return false }
 
         let projectFile = directory
             .appendingPathComponent(name)
@@ -302,6 +305,12 @@ final class ProjectManager {
     }
 
     // MARK: - Private helpers
+
+    /// Opening a project closes every editor tab without asking, so unsaved
+    /// documents must be dealt with first. False if the user cancels.
+    private func confirmClosingEditors() -> Bool {
+        (NSApp.delegate as? AppDelegate)?.promptToSaveDirtyEditors() ?? true
+    }
 
     private func showError(_ message: String, detail: String) {
         DispatchQueue.main.async {

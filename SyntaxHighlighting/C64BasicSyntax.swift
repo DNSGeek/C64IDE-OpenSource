@@ -1257,7 +1257,7 @@ struct C64BasicSyntax {
 
         // Check for line number at start
         let lineNumStart = pos
-        while pos < length && CharacterSet.decimalDigits.contains(Unicode.Scalar(nsLine.character(at: pos))!) {
+        while pos < length && CharacterSet.decimalDigits.contains(utf16Unit: nsLine.character(at: pos)) {
             pos += 1
         }
         if pos > lineNumStart {
@@ -1322,13 +1322,13 @@ struct C64BasicSyntax {
             }
 
             // Numbers
-            if CharacterSet.decimalDigits.contains(Unicode.Scalar(ch)!) || ch == 0x2E /* . */ {
+            if CharacterSet.decimalDigits.contains(utf16Unit: ch) || ch == 0x2E /* . */ {
                 let start = pos
                 var hasDot = ch == 0x2E
                 pos += 1
                 while pos < length {
                     let c = nsLine.character(at: pos)
-                    if CharacterSet.decimalDigits.contains(Unicode.Scalar(c)!) {
+                    if CharacterSet.decimalDigits.contains(utf16Unit: c) {
                         pos += 1
                     } else if c == 0x2E && !hasDot {
                         hasDot = true
@@ -1390,7 +1390,7 @@ struct C64BasicSyntax {
                 continue
             }
 
-            if CharacterSet.letters.contains(Unicode.Scalar(ch)!) {
+            if CharacterSet.letters.contains(utf16Unit: ch) {
                 let start = pos
                 let remaining = nsLine.substring(from: pos).uppercased()
 
@@ -1457,7 +1457,7 @@ struct C64BasicSyntax {
                 pos += 1
                 while pos < length {
                     let c = nsLine.character(at: pos)
-                    if CharacterSet.alphanumerics.contains(Unicode.Scalar(c)!) ||
+                    if CharacterSet.alphanumerics.contains(utf16Unit: c) ||
                        c == 0x24 /* $ */ || c == 0x25 /* % */ || c == 0x23 /* # */ {
                         pos += 1
                     } else {
@@ -1473,15 +1473,27 @@ struct C64BasicSyntax {
                 continue
             }
             // Anything else
-            tokens.append(SyntaxToken(
-                range: NSRange(location: pos, length: 1),
-                type: .plain,
-                text: String(Character(UnicodeScalar(ch)!))
-            ))
-            pos += 1
+            // Take the rest of the composed character: an emoji is two or more
+            // UTF-16 units, and half of one is not a valid scalar. The sequence
+            // can start before `pos` (an accent after a letter already taken).
+            let sequence = nsLine.rangeOfComposedCharacterSequence(at: pos)
+            let range = NSRange(location: pos, length: NSMaxRange(sequence) - pos)
+            tokens.append(SyntaxToken(range: range, type: .plain, text: nsLine.substring(with: range)))
+            pos = NSMaxRange(range)
         }
 
         return tokens
     }
 }
 
+// MARK: - UTF-16 Helpers
+
+extension CharacterSet {
+    /// Tests one UTF-16 code unit, as returned by `NSString.character(at:)`.
+    /// Half of a surrogate pair (any emoji) is not a scalar, so it is never
+    /// a member. Force-unwrapping `Unicode.Scalar(unit)` crashed on those.
+    func contains(utf16Unit unit: UInt16) -> Bool {
+        guard let scalar = Unicode.Scalar(unit) else { return false }
+        return contains(scalar)
+    }
+}

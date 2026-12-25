@@ -2,21 +2,23 @@
   "name": "Commander X16 BASIC",
   "version": "R49",
   "author": "Thomas Knox",
-  "description": "BASIC V2 extensions for the Commander X16 (ROM R49). Token values verified against the R49 ROM binary dispatch tables. Single-byte tokens $CC-$F7 cover the main command set; $CE-prefixed two-byte tokens cover late commands (CE $AC-$B7) and expression functions (CE $C2-$D0). KNOWN LIMITATION: OLD uses single-byte token $CE, which is also the prefix byte. Tokenization (source to PRG) works correctly for both OLD and CE-prefix commands. Detokenization (loading a saved PRG) will misread OLD tokens because $CE is always treated as a prefix. This is an architectural constraint of the dialect, not a plugin error.",
+  "description": "BASIC V2 extensions for the Commander X16 (ROM R49). All extension tokens are two bytes with prefix $CE: commands are CE $80-$B7 and functions CE $D0-$DE. Every token was checked against a program tokenized and saved by the R49 ROM itself.",
   "url": "https://commanderx16.com",
   "extendsBasicV2": true,
   "loadAddress": 2049,
+  "machine": "x16",
   "requiresSYSStub": true,
   "tokenPrefixes": [
     {
       "byte": 206,
-      "description": "$CE prefix: late commands (REBOOT-BANNER, CE $AC-$B7) and expression functions (VPEEK-MOD, CE $C2-$D0)"
+      "description": "$CE prefix: commands (CE $80-$B7) and functions (CE $D0-$DE)"
     }
   ],
   "keywords": [
     {
       "keyword": "MON",
-      "token": 204,
+      "prefix": 206,
+      "token": 128,
       "type": "command",
       "category": "system",
       "syntax": "MON",
@@ -25,7 +27,8 @@
     },
     {
       "keyword": "DOS",
-      "token": 205,
+      "prefix": 206,
+      "token": 129,
       "type": "command",
       "category": "io",
       "syntax": "DOS [command$]",
@@ -42,17 +45,18 @@
     },
     {
       "keyword": "OLD",
-      "token": 206,
+      "prefix": 206,
+      "token": 130,
       "type": "command",
       "category": "system",
       "syntax": "OLD",
       "description": "Attempts to recover a BASIC program that was erased with the NEW command by restoring the end-of-program pointer. Only works if no new data has been written to BASIC memory since NEW was issued.",
-      "notes": "Token is $CE, which is also the prefix byte. Tokenization of OLD in source code is correct. However, loading a saved PRG containing OLD back into the IDE will misread the $CE byte as a prefix token. This is a known architectural limitation.",
       "example": "NEW : REM ERASE PROGRAM\nOLD : REM ATTEMPT RECOVERY"
     },
     {
       "keyword": "GEOS",
-      "token": 207,
+      "prefix": 206,
+      "token": 131,
       "type": "command",
       "category": "system",
       "syntax": "GEOS",
@@ -61,7 +65,8 @@
     },
     {
       "keyword": "VPOKE",
-      "token": 208,
+      "prefix": 206,
+      "token": 132,
       "type": "command",
       "category": "graphics",
       "syntax": "VPOKE bank, address, value",
@@ -90,7 +95,8 @@
     },
     {
       "keyword": "VLOAD",
-      "token": 209,
+      "prefix": 206,
+      "token": 133,
       "type": "command",
       "category": "io",
       "syntax": "VLOAD \"filename\", device, bank, address",
@@ -124,7 +130,8 @@
     },
     {
       "keyword": "SCREEN",
-      "token": 210,
+      "prefix": 206,
+      "token": 134,
       "type": "command",
       "category": "graphics",
       "syntax": "SCREEN mode",
@@ -140,7 +147,8 @@
     },
     {
       "keyword": "PSET",
-      "token": 211,
+      "prefix": 206,
+      "token": 135,
       "type": "command",
       "category": "graphics",
       "syntax": "PSET x, y, color",
@@ -169,7 +177,8 @@
     },
     {
       "keyword": "LINE",
-      "token": 212,
+      "prefix": 206,
+      "token": 136,
       "type": "command",
       "category": "graphics",
       "syntax": "LINE x1, y1, x2, y2, color",
@@ -206,7 +215,8 @@
     },
     {
       "keyword": "FRAME",
-      "token": 213,
+      "prefix": 206,
+      "token": 137,
       "type": "command",
       "category": "graphics",
       "syntax": "FRAME x1, y1, x2, y2, color",
@@ -243,7 +253,8 @@
     },
     {
       "keyword": "RECT",
-      "token": 214,
+      "prefix": 206,
+      "token": 138,
       "type": "command",
       "category": "graphics",
       "syntax": "RECT x1, y1, x2, y2, color",
@@ -280,7 +291,8 @@
     },
     {
       "keyword": "CHAR",
-      "token": 215,
+      "prefix": 206,
+      "token": 139,
       "type": "command",
       "category": "screen",
       "syntax": "CHAR x, y, color, string$",
@@ -314,7 +326,8 @@
     },
     {
       "keyword": "MOUSE",
-      "token": 216,
+      "prefix": 206,
+      "token": 140,
       "type": "command",
       "category": "io",
       "syntax": "MOUSE mode",
@@ -331,7 +344,8 @@
     },
     {
       "keyword": "COLOR",
-      "token": 217,
+      "prefix": 206,
+      "token": 141,
       "type": "command",
       "category": "screen",
       "syntax": "COLOR foreground [, background]",
@@ -355,7 +369,8 @@
     },
     {
       "keyword": "TEST",
-      "token": 218,
+      "prefix": 206,
+      "token": 142,
       "type": "command",
       "category": "system",
       "syntax": "TEST",
@@ -364,7 +379,8 @@
     },
     {
       "keyword": "RESET",
-      "token": 219,
+      "prefix": 206,
+      "token": 143,
       "type": "command",
       "category": "system",
       "syntax": "RESET",
@@ -373,7 +389,8 @@
     },
     {
       "keyword": "CLS",
-      "token": 220,
+      "prefix": 206,
+      "token": 144,
       "type": "command",
       "category": "screen",
       "syntax": "CLS",
@@ -382,7 +399,8 @@
     },
     {
       "keyword": "CODEX",
-      "token": 221,
+      "prefix": 206,
+      "token": 145,
       "type": "command",
       "category": "system",
       "syntax": "CODEX",
@@ -391,7 +409,8 @@
     },
     {
       "keyword": "LOCATE",
-      "token": 222,
+      "prefix": 206,
+      "token": 146,
       "type": "command",
       "category": "screen",
       "syntax": "LOCATE row, col",
@@ -414,7 +433,8 @@
     },
     {
       "keyword": "BOOT",
-      "token": 223,
+      "prefix": 206,
+      "token": 147,
       "type": "command",
       "category": "system",
       "syntax": "BOOT",
@@ -423,7 +443,8 @@
     },
     {
       "keyword": "KEYMAP",
-      "token": 224,
+      "prefix": 206,
+      "token": 148,
       "type": "command",
       "category": "system",
       "syntax": "KEYMAP layout$",
@@ -439,7 +460,8 @@
     },
     {
       "keyword": "BLOAD",
-      "token": 225,
+      "prefix": 206,
+      "token": 149,
       "type": "command",
       "category": "io",
       "syntax": "BLOAD \"filename\", device, bank, address",
@@ -473,7 +495,8 @@
     },
     {
       "keyword": "BVLOAD",
-      "token": 226,
+      "prefix": 206,
+      "token": 150,
       "type": "command",
       "category": "io",
       "syntax": "BVLOAD \"filename\", device, bank, address",
@@ -506,7 +529,8 @@
     },
     {
       "keyword": "BVERIFY",
-      "token": 227,
+      "prefix": 206,
+      "token": 151,
       "type": "command",
       "category": "io",
       "syntax": "BVERIFY \"filename\", device, bank, address",
@@ -539,7 +563,8 @@
     },
     {
       "keyword": "BANK",
-      "token": 228,
+      "prefix": 206,
+      "token": 152,
       "type": "command",
       "category": "memory",
       "syntax": "BANK ram_bank, rom_bank",
@@ -562,7 +587,8 @@
     },
     {
       "keyword": "FMINIT",
-      "token": 229,
+      "prefix": 206,
+      "token": 153,
       "type": "command",
       "category": "sound",
       "syntax": "FMINIT",
@@ -571,7 +597,8 @@
     },
     {
       "keyword": "FMNOTE",
-      "token": 230,
+      "prefix": 206,
+      "token": 154,
       "type": "command",
       "category": "sound",
       "syntax": "FMNOTE channel, note",
@@ -594,7 +621,8 @@
     },
     {
       "keyword": "FMDRUM",
-      "token": 231,
+      "prefix": 206,
+      "token": 155,
       "type": "command",
       "category": "sound",
       "syntax": "FMDRUM channel, drum",
@@ -617,7 +645,8 @@
     },
     {
       "keyword": "FMINST",
-      "token": 232,
+      "prefix": 206,
+      "token": 156,
       "type": "command",
       "category": "sound",
       "syntax": "FMINST channel, instrument",
@@ -640,7 +669,8 @@
     },
     {
       "keyword": "FMVIB",
-      "token": 233,
+      "prefix": 206,
+      "token": 157,
       "type": "command",
       "category": "sound",
       "syntax": "FMVIB speed, depth",
@@ -663,7 +693,8 @@
     },
     {
       "keyword": "FMFREQ",
-      "token": 234,
+      "prefix": 206,
+      "token": 158,
       "type": "command",
       "category": "sound",
       "syntax": "FMFREQ channel, frequency",
@@ -686,7 +717,8 @@
     },
     {
       "keyword": "FMVOL",
-      "token": 235,
+      "prefix": 206,
+      "token": 159,
       "type": "command",
       "category": "sound",
       "syntax": "FMVOL channel, volume",
@@ -709,7 +741,8 @@
     },
     {
       "keyword": "FMPAN",
-      "token": 236,
+      "prefix": 206,
+      "token": 160,
       "type": "command",
       "category": "sound",
       "syntax": "FMPAN channel, pan",
@@ -732,7 +765,8 @@
     },
     {
       "keyword": "FMPLAY",
-      "token": 237,
+      "prefix": 206,
+      "token": 161,
       "type": "command",
       "category": "sound",
       "syntax": "FMPLAY channel, note$",
@@ -754,7 +788,8 @@
     },
     {
       "keyword": "FMCHORD",
-      "token": 238,
+      "prefix": 206,
+      "token": 162,
       "type": "command",
       "category": "sound",
       "syntax": "FMCHORD start_channel, note$",
@@ -776,7 +811,8 @@
     },
     {
       "keyword": "FMPOKE",
-      "token": 239,
+      "prefix": 206,
+      "token": 163,
       "type": "command",
       "category": "sound",
       "syntax": "FMPOKE register, value",
@@ -799,7 +835,8 @@
     },
     {
       "keyword": "PSGINIT",
-      "token": 240,
+      "prefix": 206,
+      "token": 164,
       "type": "command",
       "category": "sound",
       "syntax": "PSGINIT",
@@ -808,7 +845,8 @@
     },
     {
       "keyword": "PSGNOTE",
-      "token": 241,
+      "prefix": 206,
+      "token": 165,
       "type": "command",
       "category": "sound",
       "syntax": "PSGNOTE voice, note",
@@ -831,7 +869,8 @@
     },
     {
       "keyword": "PSGVOL",
-      "token": 242,
+      "prefix": 206,
+      "token": 166,
       "type": "command",
       "category": "sound",
       "syntax": "PSGVOL voice, volume",
@@ -854,7 +893,8 @@
     },
     {
       "keyword": "PSGWAV",
-      "token": 243,
+      "prefix": 206,
+      "token": 167,
       "type": "command",
       "category": "sound",
       "syntax": "PSGWAV voice, waveform",
@@ -877,7 +917,8 @@
     },
     {
       "keyword": "PSGFREQ",
-      "token": 244,
+      "prefix": 206,
+      "token": 168,
       "type": "command",
       "category": "sound",
       "syntax": "PSGFREQ voice, frequency",
@@ -900,7 +941,8 @@
     },
     {
       "keyword": "PSGPAN",
-      "token": 245,
+      "prefix": 206,
+      "token": 169,
       "type": "command",
       "category": "sound",
       "syntax": "PSGPAN voice, pan",
@@ -923,7 +965,8 @@
     },
     {
       "keyword": "PSGPLAY",
-      "token": 246,
+      "prefix": 206,
+      "token": 170,
       "type": "command",
       "category": "sound",
       "syntax": "PSGPLAY voice, note$",
@@ -945,7 +988,8 @@
     },
     {
       "keyword": "PSGCHORD",
-      "token": 247,
+      "prefix": 206,
+      "token": 171,
       "type": "command",
       "category": "sound",
       "syntax": "PSGCHORD start_voice, note$",
@@ -1213,7 +1257,7 @@
     {
       "keyword": "VPEEK",
       "prefix": 206,
-      "token": 194,
+      "token": 208,
       "type": "function",
       "category": "graphics",
       "syntax": "VPEEK(bank, address)",
@@ -1237,7 +1281,7 @@
     {
       "keyword": "MX",
       "prefix": 206,
-      "token": 195,
+      "token": 209,
       "type": "function",
       "category": "io",
       "syntax": "MX",
@@ -1247,7 +1291,7 @@
     {
       "keyword": "MY",
       "prefix": 206,
-      "token": 196,
+      "token": 210,
       "type": "function",
       "category": "io",
       "syntax": "MY",
@@ -1257,7 +1301,7 @@
     {
       "keyword": "MB",
       "prefix": 206,
-      "token": 197,
+      "token": 211,
       "type": "function",
       "category": "io",
       "syntax": "MB",
@@ -1267,7 +1311,7 @@
     {
       "keyword": "JOY",
       "prefix": 206,
-      "token": 198,
+      "token": 212,
       "type": "function",
       "category": "io",
       "syntax": "JOY(port)",
@@ -1285,7 +1329,7 @@
     {
       "keyword": "HEX$",
       "prefix": 206,
-      "token": 199,
+      "token": 213,
       "type": "function",
       "category": "string",
       "syntax": "HEX$(n)",
@@ -1303,7 +1347,7 @@
     {
       "keyword": "BIN$",
       "prefix": 206,
-      "token": 200,
+      "token": 214,
       "type": "function",
       "category": "string",
       "syntax": "BIN$(n)",
@@ -1321,7 +1365,7 @@
     {
       "keyword": "I2CPEEK",
       "prefix": 206,
-      "token": 201,
+      "token": 215,
       "type": "function",
       "category": "system",
       "syntax": "I2CPEEK(device, register)",
@@ -1345,7 +1389,7 @@
     {
       "keyword": "POINTER",
       "prefix": 206,
-      "token": 202,
+      "token": 216,
       "type": "function",
       "category": "system",
       "syntax": "POINTER(variable)",
@@ -1361,7 +1405,7 @@
     {
       "keyword": "STRPTR",
       "prefix": 206,
-      "token": 203,
+      "token": 217,
       "type": "function",
       "category": "string",
       "syntax": "STRPTR(string$)",
@@ -1378,7 +1422,7 @@
     {
       "keyword": "RPT$",
       "prefix": 206,
-      "token": 204,
+      "token": 218,
       "type": "function",
       "category": "string",
       "syntax": "RPT$(char$, count)",
@@ -1401,7 +1445,7 @@
     {
       "keyword": "MWHEEL",
       "prefix": 206,
-      "token": 205,
+      "token": 219,
       "type": "function",
       "category": "io",
       "syntax": "MWHEEL",
@@ -1411,7 +1455,7 @@
     {
       "keyword": "TDATA",
       "prefix": 206,
-      "token": 206,
+      "token": 220,
       "type": "function",
       "category": "graphics",
       "syntax": "TDATA(layer, x, y)",
@@ -1439,7 +1483,7 @@
     {
       "keyword": "TATTR",
       "prefix": 206,
-      "token": 207,
+      "token": 221,
       "type": "function",
       "category": "graphics",
       "syntax": "TATTR(layer, x, y)",
@@ -1467,7 +1511,7 @@
     {
       "keyword": "MOD",
       "prefix": 206,
-      "token": 208,
+      "token": 222,
       "type": "function",
       "category": "math",
       "syntax": "MOD(a, b)",

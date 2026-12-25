@@ -33,7 +33,9 @@ enum BasicMachine: String, Codable {
     case c128
     case vic20
     case pet
+    case plus4
     case mega65
+    case x16
 }
 
 // MARK: - Dialect Data Model
@@ -86,7 +88,7 @@ struct BasicDialect: Codable {
     // ── Computed Helpers ──────────────────────────────────
 
     /// The declared target machine, or `nil` when the plugin omits `machine`
-    /// or names one the IDE has no run target for (e.g. Plus/4, X16).
+    /// or names one the IDE has no run target for (e.g. CBM-II).
     var targetMachine: BasicMachine? {
         guard let machine else { return nil }
         return BasicMachine(rawValue: machine.lowercased())

@@ -347,7 +347,7 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
             let response = alert.runModal()
             switch response {
             case .alertFirstButtonReturn:
-                editor.saveDocument()
+                guard editor.saveDocument() else { return }  // Cancelled or failed
             case .alertSecondButtonReturn:
                 break  // Discard
             default:
@@ -440,9 +440,11 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
             // Tooltip reflects the current target. Re-evaluated each time the
             // toolbar asks for the item (on validation), so it stays accurate.
             let runsInXemu = XemuToolbarController.shouldReplaceViceRun
-            item.toolTip = runsInXemu
-                ? "Build and run in xemu (xmega65) (⌘R)"
-                : "Build and run in VICE (⌘R)"
+            switch RunTarget.forActiveDialect() {
+            case .xemu:   item.toolTip = "Build and run in xemu (xmega65) (⌘R)"
+            case .x16emu: item.toolTip = "Build and run in x16emu (⌘R)"
+            default:      item.toolTip = "Build and run in VICE (⌘R)"
+            }
             item.image = NSImage(
                 systemSymbolName: runsInXemu ? "play.rectangle.fill" : "play.fill",
                 accessibilityDescription: "Run")
@@ -802,12 +804,24 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
         performRun()
     }
 
+    /// Saves the current document so a build never uses an older copy from
+    /// disk. Returns false, after saying so, if it could not be saved.
+    func saveBeforeBuild() -> Bool {
+        let saved = editorViewController.saveDocument()
+        updateWindowTitle()
+        if !saved {
+            bottomPanelController.appendBuildOutput(
+                "Build cancelled: the file was not saved.", type: .error)
+        }
+        return saved
+    }
+
     /// Builds and runs the current document in the target emulator.
     private func performRun(debugBreakpoint: UInt16? = nil) {
         guard let fileURL = editorViewController.document.fileURL else { return }
 
         // Save any unsaved changes first
-        editorViewController.saveDocument()
+        guard saveBeforeBuild() else { return }
 
         let doc = editorViewController.document
         if doc.fileType.usesAssemblyHighlighting {
@@ -865,7 +879,7 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
                 switch runTarget {
                 case .xemu:
                     XemuBuildPipeline.shared.runPRGWithDiskSupport(at: prgURL, autoRun: true, config: buildConfig)
-                case .vc64, .viceX64sc, .viceX128, .viceXpet, .viceXvic:
+                case .vc64, .viceX64sc, .viceX128, .viceXpet, .viceXvic, .viceXplus4, .x16emu:
                     let plan: DiskMountPlan? = {
                         guard let proj = ProjectManager.shared.activeProject,
                               let root = ProjectManager.shared.projectRoot,
@@ -1035,13 +1049,8 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
                     alert.runModal()
                     return
                 }
-                // Write to a temp .bas file so loadDocument picks up the right
-                // file type on re-entry. Same pattern used by the disk browser.
                 let baseName = url.deletingPathExtension().lastPathComponent
-                let tempURL  = FileManager.default.temporaryDirectory
-                                   .appendingPathComponent("\(baseName).bas")
-                try? source.write(to: tempURL, atomically: true, encoding: .utf8)
-                loadDocument(from: tempURL)     // re-enters with .bas, skips PRG block
+                openDetokenizedBASIC(source, title: "\(baseName).bas")
 
                 if let layout = machineCode,
                    let appDelegate = NSApp.delegate as? AppDelegate {
@@ -1062,24 +1071,37 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
         }
 
         do {
-            let doc = try C64Document(url: url)
-
-            if let currentEditor = editorViewController,
-               currentEditor.document.fileURL == nil,
-               !currentEditor.document.isModified,
-               currentEditor.document.content.isEmpty || currentEditor.document.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                currentEditor.loadDocument(doc)
-                editorTabView.selectedTabViewItem?.label = doc.displayTitle
-            } else {
-                _ = addNewTab(with: doc)
-                editorTabView.selectedTabViewItem?.label = doc.displayTitle
-            }
-
-            updateWindowTitle()
-            refreshGitStatus()
+            show(try C64Document(url: url))
         } catch {
             NSAlert(error: error).runModal()
         }
+    }
+
+    /// Opens BASIC source recovered from a tokenized PRG as an untitled
+    /// document. It has no file of its own: giving it one in the temporary
+    /// directory made Cmd-S save the user's edits there, and let two programs
+    /// with the same name share a file.
+    func openDetokenizedBASIC(_ source: String, title: String) {
+        let doc = C64Document(fileType: .basic, content: source)
+        doc.customTitle = title
+        show(doc)
+    }
+
+    /// Shows a document in the current tab if that is still blank, otherwise
+    /// in a new one.
+    private func show(_ doc: C64Document) {
+        if let currentEditor = editorViewController,
+           currentEditor.document.fileURL == nil,
+           !currentEditor.document.isModified,
+           currentEditor.document.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            currentEditor.loadDocument(doc)
+        } else {
+            addNewTab(with: doc)
+        }
+        editorTabView.selectedTabViewItem?.label = doc.displayTitle
+
+        updateWindowTitle()
+        refreshGitStatus()
     }
 
     @IBAction func saveDocument(_ sender: Any?) {
@@ -1230,6 +1252,7 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
         }
 
         if editorViewController.document.fileType.usesAssemblyHighlighting {
+            guard saveBeforeBuild() else { return }
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 self?.buildManager.build(sourceFile: fileURL, type: .assemblyPrg)
             }
@@ -1252,6 +1275,8 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
                 "Compile Assembly to DATA requires an assembly source file.", type: .warning)
             return
         }
+
+        guard saveBeforeBuild() else { return }
 
         let dialog = AsmToDataDialog()
         asmToDataDialog = dialog          // retain the controller for the sheet's lifetime
@@ -1407,7 +1432,7 @@ extension MainWindowController: NSWindowDelegate {
                 let response = alert.runModal()
                 switch response {
                 case .alertFirstButtonReturn:
-                    editor.saveDocument()
+                    guard editor.saveDocument() else { return false }
                 case .alertSecondButtonReturn:
                     continue
                 default:

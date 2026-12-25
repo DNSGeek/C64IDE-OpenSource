@@ -41,7 +41,7 @@ enum BuildPipelineSupport {
             return nil
         }
 
-        wc.editorViewController.saveDocument()
+        guard wc.saveBeforeBuild() else { return nil }
 
         let buildDir = fileURL.deletingLastPathComponent().appendingPathComponent("build")
         let baseName = fileURL.deletingPathExtension().lastPathComponent

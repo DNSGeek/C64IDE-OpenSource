@@ -55,6 +55,8 @@ extension AppDelegate {
             return
         }
 
+        guard wc.saveBeforeBuild() else { return }
+
         let entryPoint: UInt16 = fileType.usesAssemblyHighlighting ? 0x0810 : 0x0801
         let bpLines = wc.editorViewController.breakpointLines
 
@@ -181,7 +183,7 @@ extension AppDelegate {
             return
         }
 
-        wc.editorViewController.saveDocument()
+        guard wc.saveBeforeBuild() else { return }
         guard let fileURL = wc.editorViewController.document.fileURL else { return }
 
         let buildDir = fileURL.deletingLastPathComponent().appendingPathComponent("build")

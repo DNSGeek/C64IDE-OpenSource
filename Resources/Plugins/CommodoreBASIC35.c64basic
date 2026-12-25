@@ -6,6 +6,7 @@
   "url": "https://www.c64-wiki.com/wiki/Commodore_BASIC",
   "extendsBasicV2": true,
   "loadAddress": 4097,
+  "machine": "plus4",
   "requiresSYSStub": true,
   "keywords": [
     {

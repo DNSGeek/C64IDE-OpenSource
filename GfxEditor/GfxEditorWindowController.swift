@@ -39,10 +39,20 @@ class GfxEditorWindowController: NSWindowController, NSWindowDelegate {
 
         let editor = GfxEditorViewController()
         editor.onModified = { [weak self] in self?.isModified = true }
+        editor.onExported = { [weak self] in self?.isModified = false }
         window.contentViewController = editor
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard promptToSaveIfNeeded() else { return false }
+        // Settled: quitting later must not ask about the same changes again.
+        isModified = false
+        return true
+    }
+
+    /// Warns about unexported changes before a close or quit. Returns true if
+    /// the caller may proceed.
+    func promptToSaveIfNeeded() -> Bool {
         guard isModified else { return true }
         let alert = NSAlert()
         alert.messageText = "You have unsaved changes in the Graphics Editor."
@@ -80,6 +90,7 @@ class GfxEditorViewController: NSViewController, NSMenuItemValidation {
     private var dimLabels:     [NSTextField] = []
 
     var onModified: (() -> Void)?
+    var onExported: (() -> Void)?
 
     override func loadView() {
         self.view = NSView(frame: NSRect(x: 0, y: 0, width: 900, height: 680))
@@ -527,19 +538,24 @@ class GfxEditorViewController: NSViewController, NSMenuItemValidation {
             guard response == .OK, let url = panel.url, let self = self else { return }
             let format = accessory.indexOfSelectedItem
 
-            switch format {
-            case 0:
-                let data = self.bitmap.isMultiColor ? self.bitmap.exportKoala() : self.bitmap.exportArtStudio()
-                try? data.write(to: url)
-            case 1:
-                try? self.bitmap.exportRawBinary().write(to: url)
-            case 2:
-                try? self.bitmap.exportAsAssembly().write(to: url, atomically: true, encoding: .utf8)
-            case 3:
-                try? self.bitmap.exportAsBASIC().write(to: url, atomically: true, encoding: .utf8)
-            case 4:
-                try? self.bitmap.exportAsPRG().write(to: url)
-            default: break
+            do {
+                switch format {
+                case 0:
+                    let data = self.bitmap.isMultiColor ? self.bitmap.exportKoala() : self.bitmap.exportArtStudio()
+                    try data.write(to: url)
+                case 1:
+                    try self.bitmap.exportRawBinary().write(to: url)
+                case 2:
+                    try self.bitmap.exportAsAssembly().write(to: url, atomically: true, encoding: .utf8)
+                case 3:
+                    try self.bitmap.exportAsBASIC().write(to: url, atomically: true, encoding: .utf8)
+                case 4:
+                    try self.bitmap.exportAsPRG().write(to: url)
+                default: return
+                }
+                self.onExported?()
+            } catch {
+                NSAlert(error: error).runModal()
             }
         }
     }
@@ -599,22 +615,33 @@ class GfxEditorViewController: NSViewController, NSMenuItemValidation {
             let panel = NSSavePanel()
             panel.allowedContentTypes = [.init(filenameExtension: "d64")!]
             panel.nameFieldStringValue = "\(filename.lowercased()).d64"
-            panel.begin { saveResponse in
+            panel.begin { [weak self] saveResponse in
                 guard saveResponse == .OK, let url = panel.url else { return }
                 let disk = D64Image(diskName: String(filename), diskID: "GX")
-                if disk.writeFile(name: String(filename), data: Array(prgData)) {
-                    try? disk.save(to: url)
+                do {
+                    guard disk.writeFile(name: String(filename), data: Array(prgData)) else {
+                        throw DiskImageError.diskFull
+                    }
+                    try disk.save(to: url)
+                    self?.onExported?()
+                } catch {
+                    NSAlert(error: error).runModal()
                 }
             }
         } else if response == .alertSecondButtonReturn {
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.init(filenameExtension: "d64")!]
-            panel.begin { openResponse in
+            panel.begin { [weak self] openResponse in
                 guard openResponse == .OK, let url = panel.url else { return }
-                if let disk = try? D64Image(contentsOf: url) {
-                    if disk.writeFile(name: String(filename), data: Array(prgData)) {
-                        try? disk.save()
+                do {
+                    let disk = try D64Image(contentsOf: url)
+                    guard disk.writeFile(name: String(filename), data: Array(prgData)) else {
+                        throw DiskImageError.diskFull
                     }
+                    try disk.save()
+                    self?.onExported?()
+                } catch {
+                    NSAlert(error: error).runModal()
                 }
             }
         }

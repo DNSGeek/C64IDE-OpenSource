@@ -75,9 +75,12 @@ final class EmulatorCoordinator {
             // Pass config so VC64RunTarget can read ROM paths. Falls back to
             // embedded OpenROMs with a warning if config is unavailable.
             t = VC64RunTarget(config: config)
-        case .viceX64sc, .viceX128, .viceXpet, .viceXvic:
+        case .viceX64sc, .viceX128, .viceXpet, .viceXvic, .viceXplus4:
             guard let cfg = config else { throw RunTargetError.binaryNotFound("no config") }
             t = VICERunTarget(emulator: target, config: cfg)
+        case .x16emu:
+            guard let cfg = config else { throw RunTargetError.binaryNotFound("no config") }
+            t = X16RunTarget(config: cfg)
         default:
             // xemu, u64, mega65 — handled by their existing pipelines in Layer 1.
             // They will be integrated here in Layer 2.

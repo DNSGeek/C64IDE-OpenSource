@@ -176,6 +176,7 @@ struct BasicCodeGen {
 
         firstPass(lines)
         emitHeader()
+        let bodyStart = output.count
         // RUN starts from zeroed variables and a rewound DATA pointer. The
         // PRG image ships them zeroed, but typing RUN again after READY
         // re-enters here with the previous run's values still in place.
@@ -187,6 +188,7 @@ struct BasicCodeGen {
             emit("\(lineLabels[line.number]!):")
             for stmt in line.stmts { genStmt(stmt) }
         }
+        output.replaceSubrange(bodyStart..., with: Self.relaxBranches(Array(output[bodyStart...])))
 
         // Fall-through to BASIC warm start
         emit("")
@@ -204,6 +206,81 @@ struct BasicCodeGen {
         emitStorage(lines)
 
         return output.joined(separator: "\n")
+    }
+
+    // MARK: - Branch Relaxation
+
+    private static let invertedBranch: [Substring: String] = [
+        "beq": "bne", "bne": "beq", "bcc": "bcs", "bcs": "bcc",
+        "bmi": "bpl", "bpl": "bmi", "bvc": "bvs", "bvs": "bvc",
+    ]
+
+    /// Rewrites conditional branches that may be out of range (-128...127) as
+    /// the opposite branch over a JMP. An IF branches past its whole THEN
+    /// body, so a long body used to stop the assembler with "Range error".
+    ///
+    /// Sizes are upper bounds (absolute addressing assumed), so a branch near
+    /// the limit may be widened needlessly but never left too short. Widening
+    /// one branch can push another out of range, hence the loop; branches only
+    /// ever grow, so it ends. `*+5` skips the JMP without needing a label,
+    /// which would cut off the scope of any `@` label around it.
+    static func relaxBranches(_ lines: [String]) -> [String] {
+        var sizes = [Int](repeating: 0, count: lines.count)
+        var labels: [Substring: Int] = [:]
+        var branches: [(line: Int, op: Substring, target: Substring)] = []
+
+        for (i, line) in lines.enumerated() {
+            let code = line.prefix { $0 != ";" }
+            let words = code.split(separator: " ")
+            guard let op = words.first else { continue }
+
+            if op.hasSuffix(":") {
+                labels[op.dropLast()] = i
+                // Nothing in the program body shares a line with its label.
+                sizes[i] = words.count > 1 ? 256 : 0
+            } else if invertedBranch[op] != nil, words.count == 2 {
+                sizes[i] = 2
+                branches.append((i, op, words[1]))
+            } else if op.hasPrefix(".") {
+                sizes[i] = 256          // unknown size: assume out of range
+            } else if words.count == 1 {
+                sizes[i] = 1
+            } else {
+                sizes[i] = words[1].hasPrefix("#") ? 2 : 3
+            }
+        }
+
+        var long = Set<Int>()
+        var changed = true
+        while changed {
+            changed = false
+            var address = [0]
+            address.reserveCapacity(lines.count + 1)
+            for size in sizes { address.append(address[address.count - 1] + size) }
+
+            for branch in branches where !long.contains(branch.line) {
+                if let target = labels[branch.target] {
+                    let distance = address[target] - (address[branch.line] + 2)
+                    if (-128...127).contains(distance) { continue }
+                }
+                long.insert(branch.line)
+                sizes[branch.line] = 5
+                changed = true
+            }
+        }
+        guard !long.isEmpty else { return lines }
+
+        var result: [String] = []
+        result.reserveCapacity(lines.count + long.count)
+        var next = 0
+        for branch in branches where long.contains(branch.line) {
+            result += lines[next..<branch.line]
+            result.append("    \(invertedBranch[branch.op]!) *+5")
+            result.append("    jmp \(branch.target)")
+            next = branch.line + 1
+        }
+        result += lines[next...]
+        return result
     }
 
     // MARK: - First Pass

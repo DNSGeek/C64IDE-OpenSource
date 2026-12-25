@@ -926,7 +926,8 @@ final class ClaudeAPIService {
           is free at runtime.
         - Assembly is built with ca65/ld65; .dbg output drives source-level debugging
           in the integrated VICE debugger.
-        - Deployment targets include VICE (x64sc for C64, x128 for C128 BASIC 7),
+        - Deployment targets include VICE (x64sc for C64, x128 for C128 BASIC 7,
+          xpet for PET BASIC 4, xvic for VIC-20, xplus4 for Plus/4 BASIC 3.5), x16emu for X16,
           Ultimate 64 over HTTP, xemu/xmega65, and etherload for MEGA65 hardware.
 
         """
