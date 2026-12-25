@@ -173,7 +173,14 @@ lives in the project file, it survives a `git clone` onto another machine.
 | Close                       | **File → Close Project**                    |
 
 The last project reopens automatically at launch unless you opened something
-else first.
+else first. Its open files, selected tab and breakpoints are saved whenever the
+project closes, including when you quit, so it reopens the way you left it.
+
+A new project starts with the build options from your global Preferences. To
+change those defaults, close the project first: while one is open, build options
+are saved to that project only. Tool paths and ROM paths are always shared by
+all projects. The exception is a project file that already stores its own ROM
+path, which keeps it until you clear the field.
 
 Two templates ship with the IDE:
 

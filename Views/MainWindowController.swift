@@ -1005,8 +1005,12 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
         let modified = doc.isModified ? " •" : ""
         window?.title = "\(doc.displayTitle)\(modified) — C64 IDE"
 
-        if let selectedItem = editorTabView?.selectedTabViewItem {
-            selectedItem.label = doc.displayTitle + (doc.isModified ? " •" : "")
+        // Every tab, not just the selected one: quitting and replacing in all
+        // tabs change documents in the background.
+        for item in editorTabView?.tabViewItems ?? [] {
+            guard let doc = (item.viewController as? EditorViewController)?.document else { continue }
+            let label = doc.displayTitle + (doc.isModified ? " •" : "")
+            if item.label != label { item.label = label }
         }
     }
 
@@ -1191,6 +1195,7 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
                 guard let self else { return }
                 if ProjectManager.shared.isProjectOpen {
                     ProjectManager.shared.captureBuildOptions(from: self.buildConfig)
+                    self.buildConfig.save()
                 }
             })
         )
@@ -1245,11 +1250,10 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
         bottomPanelController.selectTab(.build)
         bottomPanelController.clearBuildOutput()
 
-        guard let fileURL = editorViewController.document.fileURL else {
-            bottomPanelController.appendBuildOutput("Save the file first.", type: .warning)
-            editorViewController.saveDocumentAs()
-            return
+        if editorViewController.document.fileURL == nil {
+            guard saveBeforeBuild() else { return }
         }
+        guard let fileURL = editorViewController.document.fileURL else { return }
 
         if editorViewController.document.fileType.usesAssemblyHighlighting {
             guard saveBeforeBuild() else { return }
@@ -1264,11 +1268,10 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
     // MARK: - Compile Assembly to DATA
 
     @objc func compileAssemblyToData(_ sender: Any?) {
-        guard let fileURL = editorViewController.document.fileURL else {
-            bottomPanelController.appendBuildOutput("Save the file first.", type: .warning)
-            editorViewController.saveDocumentAs()
-            return
+        if editorViewController.document.fileURL == nil {
+            guard saveBeforeBuild() else { return }
         }
+        guard let fileURL = editorViewController.document.fileURL else { return }
 
         guard editorViewController.document.fileType.usesAssemblyHighlighting else {
             bottomPanelController.appendBuildOutput(
@@ -1419,6 +1422,7 @@ extension MainWindowController: NSTabViewDelegate {
 extension MainWindowController: NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        defer { updateWindowTitle() }   // names of files saved before a Cancel
         for editor in editors {
             if editor.document.isModified {
                 let alert = NSAlert()

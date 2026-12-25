@@ -132,7 +132,28 @@ class BuildConfiguration: Codable {
     /// Preferred emulator for C64 targets.
     var preferredC64Emulator: RunTarget = .vc64
 
+    // MARK: - Project Overrides
+
+    /// The global values of the settings an open project replaces, or nil when
+    /// no project is open. `save()` writes these instead of the project's
+    /// values, so one project's options never become the global ones.
+    private(set) var globalOptions: ProjectBuildOptions?
+
     // MARK: - Decoding
+
+    /// Every persisted setting. `globalOptions` is left out: it only describes
+    /// the current session.
+    private enum CodingKeys: String, CodingKey {
+        case ca65Path, ld65Path, cc65Path, vicePath
+        case x128Path, xpetPath, xvicPath, xplus4Path
+        case xvicSuperExpanderROM, xemuPath, x16emuPath, etherloadPath
+        case outputDirectory, includePaths, defines, targetPlatform
+        case customLinkerConfig, generateDebugInfo, generateListing, viceExtraArgs
+        case xemuExtraArgs, x16emuExtraArgs, etherloadExtraArgs, mega65Host
+        case viceAutoRun, basicStripWhitespace, viceKernalROM, viceBasicROM
+        case viceChargenROM, viceC64Model, viceSIDModel, viceVideoStandard
+        case preferredC64Emulator
+    }
 
     init() {}
 
@@ -233,8 +254,125 @@ class BuildConfiguration: Codable {
 
     /// Saves the current configuration to disk atomically.
     func save() {
-        guard let data = try? JSONEncoder().encode(self) else { return }
+        guard let data = try? JSONEncoder().encode(persistedCopy()) else { return }
         try? data.write(to: Self.configURL, options: .atomic)
+    }
+
+    /// What belongs in the global settings file: this configuration without
+    /// the open project's overrides.
+    func persistedCopy() throws -> BuildConfiguration {
+        guard let globalOptions else { return self }
+        let copy = try JSONDecoder().decode(BuildConfiguration.self, from: JSONEncoder().encode(self))
+        copy.setOptions(globalOptions)
+        return copy
+    }
+
+    // MARK: - Applying Projects
+
+    /// ROM paths point at files on this machine, so a project only stores one
+    /// when it needs a different ROM. A blank path means "use the global one".
+    private static let romPaths: [(global: ReferenceWritableKeyPath<BuildConfiguration, String>,
+                                   project: WritableKeyPath<ProjectBuildOptions, String>)] = [
+        (\.viceKernalROM,  \.viceKernalROM),
+        (\.viceBasicROM,   \.viceBasicROM),
+        (\.viceChargenROM, \.viceChargenROM),
+    ]
+
+    /// Switches to a project's build options, remembering the global ones.
+    func applyProject(_ options: ProjectBuildOptions) {
+        let global = globalOptions ?? currentOptions()
+        globalOptions = global
+
+        var effective = options
+        for rom in Self.romPaths where effective[keyPath: rom.project].isEmpty {
+            effective[keyPath: rom.project] = global[keyPath: rom.project]
+        }
+        setOptions(effective)
+    }
+
+    /// Returns to the global settings when the project closes.
+    func removeProject() {
+        guard let global = globalOptions else { return }
+        globalOptions = nil
+        setOptions(global)
+    }
+
+    /// Stores the current settings in the open project's options. A ROM path
+    /// goes to the project if it already has its own, otherwise to the global
+    /// settings, so it only has to be entered once.
+    func captureProject(into options: inout ProjectBuildOptions) {
+        var global = globalOptions ?? currentOptions()
+        var captured = currentOptions()
+        captured.diskOutput           = options.diskOutput
+        captured.preferredC64Emulator = options.preferredC64Emulator
+
+        for rom in Self.romPaths {
+            if options[keyPath: rom.project].isEmpty {
+                global[keyPath: rom.project]   = captured[keyPath: rom.project]
+                captured[keyPath: rom.project] = ""
+            } else if captured[keyPath: rom.project].isEmpty {
+                // The project gave up its own ROM: use the global one again.
+                self[keyPath: rom.global] = global[keyPath: rom.project]
+            }
+        }
+        globalOptions = global
+        options = captured
+    }
+
+    /// Build options for a new project: the global value of everything the
+    /// Preferences window offers. ROM paths stay blank and so follow the
+    /// global ones.
+    func optionsForNewProject() -> ProjectBuildOptions {
+        let global = globalOptions ?? currentOptions()
+        var options = ProjectBuildOptions()
+        options.generateDebugInfo    = global.generateDebugInfo
+        options.generateListing      = global.generateListing
+        options.basicStripWhitespace = global.basicStripWhitespace
+        options.viceAutoRun          = global.viceAutoRun
+        options.viceC64Model         = global.viceC64Model
+        options.viceSIDModel         = global.viceSIDModel
+        options.viceVideoStandard    = global.viceVideoStandard
+        return options
+    }
+
+    private func currentOptions() -> ProjectBuildOptions {
+        var options = ProjectBuildOptions()
+        options.outputDirectory      = outputDirectory
+        options.generateDebugInfo    = generateDebugInfo
+        options.generateListing      = generateListing
+        options.basicStripWhitespace = basicStripWhitespace
+        options.includePaths         = includePaths
+        options.defines              = defines
+        options.targetPlatform       = targetPlatform
+        options.customLinkerConfig   = customLinkerConfig
+        options.viceAutoRun          = viceAutoRun
+        options.viceExtraArgs        = viceExtraArgs
+        options.viceC64Model         = viceC64Model
+        options.viceSIDModel         = viceSIDModel
+        options.viceVideoStandard    = viceVideoStandard
+        options.viceKernalROM        = viceKernalROM
+        options.viceBasicROM         = viceBasicROM
+        options.viceChargenROM       = viceChargenROM
+        return options
+    }
+
+    private func setOptions(_ options: ProjectBuildOptions) {
+        outputDirectory      = options.outputDirectory
+        generateDebugInfo    = options.generateDebugInfo
+        generateListing      = options.generateListing
+        basicStripWhitespace = options.basicStripWhitespace
+        includePaths         = options.includePaths
+        defines              = options.defines
+        targetPlatform       = options.targetPlatform
+        customLinkerConfig   = options.customLinkerConfig
+        viceAutoRun          = options.viceAutoRun
+        viceExtraArgs        = options.viceExtraArgs
+        viceC64Model         = options.viceC64Model
+        viceSIDModel         = options.viceSIDModel
+        viceVideoStandard    = options.viceVideoStandard
+        viceKernalROM        = options.viceKernalROM
+        viceBasicROM         = options.viceBasicROM
+        viceChargenROM       = options.viceChargenROM
     }
 
     // MARK: - Validation

@@ -517,3 +517,155 @@ final class X16ArgumentTests: XCTestCase {
                        ["-prg", "./game.prg", "-scale", "2"])
     }
 }
+
+// MARK: - Project Defaults and Sessions (issues 18 and 19)
+
+final class ProjectOverrideTests: XCTestCase {
+
+    private func globalConfig() -> BuildConfiguration {
+        let config = BuildConfiguration()
+        config.viceKernalROM     = "/roms/kernal"
+        config.viceVideoStandard = "ntsc"
+        config.includePaths      = ["shared"]
+        return config
+    }
+
+    func test_project_without_rom_paths_uses_the_global_ones() {
+        let config = globalConfig()
+        config.applyProject(ProjectBuildOptions())
+        XCTAssertEqual(config.viceKernalROM, "/roms/kernal")
+        XCTAssertEqual(config.viceVideoStandard, "pal")
+    }
+
+    func test_project_with_its_own_rom_keeps_it() {
+        let config = globalConfig()
+        var options = ProjectBuildOptions()
+        options.viceKernalROM = "/project/kernal"
+        config.applyProject(options)
+        XCTAssertEqual(config.viceKernalROM, "/project/kernal")
+
+        config.captureProject(into: &options)
+        XCTAssertEqual(options.viceKernalROM, "/project/kernal")
+        XCTAssertEqual(try config.persistedCopy().viceKernalROM, "/roms/kernal")
+    }
+
+    func test_rom_entered_inside_a_project_becomes_the_default() throws {
+        let config = BuildConfiguration()
+        var first = ProjectBuildOptions()
+        config.applyProject(first)
+        config.viceKernalROM = "/roms/kernal"
+        config.captureProject(into: &first)
+
+        XCTAssertEqual(first.viceKernalROM, "")
+        XCTAssertEqual(try config.persistedCopy().viceKernalROM, "/roms/kernal")
+
+        config.applyProject(config.optionsForNewProject())
+        XCTAssertEqual(config.viceKernalROM, "/roms/kernal")
+    }
+
+    func test_clearing_a_project_rom_falls_back_to_the_global_one() {
+        let config = globalConfig()
+        var options = ProjectBuildOptions()
+        options.viceKernalROM = "/project/kernal"
+        config.applyProject(options)
+        config.viceKernalROM = ""
+        config.captureProject(into: &options)
+        XCTAssertEqual(options.viceKernalROM, "")
+        XCTAssertEqual(config.viceKernalROM, "/roms/kernal")
+    }
+
+    func test_project_options_never_reach_the_global_settings() throws {
+        let config = globalConfig()
+        var options = ProjectBuildOptions()
+        options.includePaths    = ["project-only"]
+        options.outputDirectory = "out"
+        config.applyProject(options)
+        config.x16emuPath = "/x16emu"
+
+        let saved = try config.persistedCopy()
+        XCTAssertEqual(saved.includePaths, ["shared"])
+        XCTAssertEqual(saved.outputDirectory, "build")
+        XCTAssertEqual(saved.x16emuPath, "/x16emu")
+    }
+
+    func test_closing_restores_the_global_settings_after_switching_projects() {
+        let config = globalConfig()
+        var a = ProjectBuildOptions(), b = ProjectBuildOptions()
+        a.outputDirectory = "a"
+        a.viceKernalROM   = "/a/kernal"
+        b.outputDirectory = "b"
+        config.applyProject(a)
+        config.applyProject(b)
+        XCTAssertEqual(config.viceKernalROM, "/roms/kernal")
+
+        config.removeProject()
+        XCTAssertNil(config.globalOptions)
+        XCTAssertEqual(config.outputDirectory, "build")
+        XCTAssertEqual(config.viceVideoStandard, "ntsc")
+    }
+
+    func test_capture_keeps_settings_the_preferences_window_does_not_show() {
+        let config = globalConfig()
+        var options = ProjectBuildOptions()
+        options.preferredC64Emulator = .viceX64sc
+        options.includePaths = ["inc"]
+        config.applyProject(options)
+        config.captureProject(into: &options)
+        XCTAssertEqual(options.preferredC64Emulator, .viceX64sc)
+        XCTAssertEqual(options.includePaths, ["inc"])
+    }
+
+    func test_new_project_starts_from_the_global_options() {
+        let config = globalConfig()
+        var open = ProjectBuildOptions()
+        open.viceVideoStandard = "pal"
+        config.applyProject(open)
+
+        let options = config.optionsForNewProject()
+        XCTAssertEqual(options.viceVideoStandard, "ntsc")
+        XCTAssertEqual(options.viceKernalROM, "")
+        XCTAssertEqual(options.includePaths, [])
+    }
+
+    func test_every_setting_survives_saving() throws {
+        let data = try JSONEncoder().encode(BuildConfiguration())
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let stored = Mirror(reflecting: BuildConfiguration()).children.compactMap(\.label)
+        for name in stored where !["globalOptions", "customLinkerConfig"].contains(name) {
+            XCTAssertNotNil(json[name], "\(name) is missing from CodingKeys")
+        }
+        XCTAssertNil(json["globalOptions"])
+    }
+}
+
+final class ProjectSessionTests: XCTestCase {
+
+    func test_session_is_saved_without_the_other_project_changes() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString).appendingPathExtension("c64proj")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try C64Project(name: "Game").save(to: url)
+
+        var session = ProjectSession()
+        session.openFiles   = ["game.asm", "music.asm"]
+        session.selectedTab = 1
+        session.breakpoints = ["game.asm": [3, 9]]
+        try C64Project.updateSession(session, at: url)
+
+        let project = try C64Project.load(from: url)
+        XCTAssertEqual(project.name, "Game")
+        XCTAssertEqual(project.session, session)
+    }
+
+    func test_unchanged_session_does_not_touch_the_file() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString).appendingPathExtension("c64proj")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try C64Project(name: "Game").save(to: url)
+        let marked = try Data(contentsOf: url) + Data("\n".utf8)
+        try marked.write(to: url)
+
+        try C64Project.updateSession(ProjectSession(), at: url)
+        XCTAssertEqual(try Data(contentsOf: url), marked)
+    }
+}

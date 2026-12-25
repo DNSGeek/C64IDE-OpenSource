@@ -104,8 +104,15 @@ final class ProjectManager {
         }
 
         do {
-            let project = try C64Project.load(from: url)
+            var project = try C64Project.load(from: url)
             guard confirmClosingEditors() else { return false }
+            if isProjectOpen {
+                saveOutgoingSession()
+                // Reopening the current project: pick up the session just saved.
+                if url.standardizedFileURL == projectURL?.standardizedFileURL {
+                    project = try C64Project.load(from: url)
+                }
+            }
             activeProject = project
             projectURL = url
             isDirty = false
@@ -151,9 +158,13 @@ final class ProjectManager {
         do {
             try FileManager.default.createDirectory(at: directory,
                                                      withIntermediateDirectories: true)
-            let project = C64Project(name: name)
+            var project = C64Project(name: name)
+            if let config = (NSApp.delegate as? AppDelegate)?.mainWindowController?.buildConfig {
+                project.buildOptions = config.optionsForNewProject()
+            }
             try project.save(to: projectFile)
 
+            saveOutgoingSession()
             activeProject = project
             projectURL = projectFile
             isDirty = false
@@ -205,69 +216,52 @@ final class ProjectManager {
         isDirty = true
     }
 
-    /// Saves the current editor session into the project (open tabs, selected tab, breakpoints).
-    /// Call this from `AppDelegate` just before saving or quitting.
+    /// Puts the current editor session (open tabs, selected tab, breakpoints)
+    /// into the project, to be written by the `saveProject()` that follows.
     func captureSession(openFilePaths: [URL], selectedTab: Int, breakpoints: [URL: [Int]]) {
-        guard let root = projectRoot else { return }
-        updateProject { project in
-            project.session.openFiles = openFilePaths.map {
-                ProjectSession.relativePath(for: $0, root: root)
+        guard let session = makeSession(openFilePaths, selectedTab, breakpoints) else { return }
+        updateProject { $0.session = session }
+    }
+
+    /// Writes the current editor session to the project file straight away.
+    /// Used when the project closes, where nothing else would save it. Which
+    /// tabs are open is not worth a prompt, so this does not mark the project
+    /// dirty.
+    func saveSession(openFilePaths: [URL], selectedTab: Int, breakpoints: [URL: [Int]]) {
+        guard let url = projectURL,
+              let session = makeSession(openFilePaths, selectedTab, breakpoints) else { return }
+        activeProject?.session = session
+        try? C64Project.updateSession(session, at: url)
+    }
+
+    private func makeSession(_ files: [URL], _ selectedTab: Int, _ breakpoints: [URL: [Int]]) -> ProjectSession? {
+        guard let root = projectRoot else { return nil }
+        var session = ProjectSession()
+        session.openFiles   = files.map { ProjectSession.relativePath(for: $0, root: root) }
+        session.selectedTab = selectedTab
+        session.breakpoints = Dictionary(
+            uniqueKeysWithValues: breakpoints.map { url, lines in
+                (ProjectSession.relativePath(for: url, root: root), lines)
             }
-            project.session.selectedTab = selectedTab
-            project.session.breakpoints = Dictionary(
-                uniqueKeysWithValues: breakpoints.map { url, lines in
-                    (ProjectSession.relativePath(for: url, root: root), lines)
-                }
-            )
-        }
+        )
+        return session
     }
 
     // MARK: - Applying project config to BuildConfiguration
 
-    /// Copies project-specific build options into a `BuildConfiguration` instance.
-    /// The global config already holds the machine-wide tool paths — we only
-    /// override the project-scoped fields.
+    /// Switches a `BuildConfiguration` to the project's build options. Tool
+    /// paths, and any ROM path the project leaves blank, stay global.
     func applyBuildOptions(to config: BuildConfiguration) {
         guard let options = activeProject?.buildOptions else { return }
-        config.outputDirectory       = options.outputDirectory
-        config.generateDebugInfo     = options.generateDebugInfo
-        config.generateListing       = options.generateListing
-        config.basicStripWhitespace  = options.basicStripWhitespace
-        config.includePaths          = options.includePaths
-        config.defines               = options.defines
-        config.targetPlatform        = options.targetPlatform
-        config.customLinkerConfig    = options.customLinkerConfig
-        config.viceAutoRun           = options.viceAutoRun
-        config.viceExtraArgs         = options.viceExtraArgs
-        config.viceC64Model          = options.viceC64Model
-        config.viceSIDModel          = options.viceSIDModel
-        config.viceVideoStandard     = options.viceVideoStandard
-        config.viceKernalROM         = options.viceKernalROM
-        config.viceBasicROM          = options.viceBasicROM
-        config.viceChargenROM        = options.viceChargenROM
+        config.applyProject(options)
     }
 
-    /// Snapshots the current `BuildConfiguration` back into the project's build options.
-    /// Call this when the user saves preferences while a project is open.
+    /// Stores the current `BuildConfiguration` in the project's build options.
+    /// Call this when the user saves preferences while a project is open, and
+    /// save the configuration afterwards: ROM paths can go to the global
+    /// settings instead of the project.
     func captureBuildOptions(from config: BuildConfiguration) {
-        updateProject { project in
-            project.buildOptions.outputDirectory      = config.outputDirectory
-            project.buildOptions.generateDebugInfo    = config.generateDebugInfo
-            project.buildOptions.generateListing      = config.generateListing
-            project.buildOptions.basicStripWhitespace = config.basicStripWhitespace
-            project.buildOptions.includePaths         = config.includePaths
-            project.buildOptions.defines              = config.defines
-            project.buildOptions.targetPlatform       = config.targetPlatform
-            project.buildOptions.customLinkerConfig   = config.customLinkerConfig
-            project.buildOptions.viceAutoRun          = config.viceAutoRun
-            project.buildOptions.viceExtraArgs        = config.viceExtraArgs
-            project.buildOptions.viceC64Model         = config.viceC64Model
-            project.buildOptions.viceSIDModel         = config.viceSIDModel
-            project.buildOptions.viceVideoStandard    = config.viceVideoStandard
-            project.buildOptions.viceKernalROM        = config.viceKernalROM
-            project.buildOptions.viceBasicROM         = config.viceBasicROM
-            project.buildOptions.viceChargenROM       = config.viceChargenROM
-        }
+        updateProject { config.captureProject(into: &$0.buildOptions) }
     }
 
     // MARK: - Quit support
@@ -310,6 +304,11 @@ final class ProjectManager {
     /// documents must be dealt with first. False if the user cancels.
     private func confirmClosingEditors() -> Bool {
         (NSApp.delegate as? AppDelegate)?.promptToSaveDirtyEditors() ?? true
+    }
+
+    /// Remembers the open tabs of the project about to be replaced.
+    private func saveOutgoingSession() {
+        (NSApp.delegate as? AppDelegate)?.saveProjectSession()
     }
 
     private func showError(_ message: String, detail: String) {

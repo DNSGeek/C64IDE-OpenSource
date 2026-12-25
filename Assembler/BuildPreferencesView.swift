@@ -43,7 +43,7 @@ struct BuildPreferencesView: View {
                                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                                 .foregroundColor(accentColor)
                             Spacer()
-                            Text("Build options saved to project · Tool paths saved globally")
+                            Text("Build options: this project - Tool and ROM paths: all projects")
                                 .font(.system(size: 10, design: .monospaced))
                                 .foregroundColor(.gray.opacity(0.7))
                         }
@@ -180,7 +180,8 @@ struct BuildPreferencesView: View {
                     sectionHeader("C64 ROMs")
                     Text("Required for VirtualC64; optional for VICE (VICE has its own defaults). "
                        + "Point at your own copies of the original Commodore ROM dumps. "
-                       + "Leave blank to use VirtualC64's built-in MEGA65 OpenROMs (less accurate).")
+                       + "Leave blank to use VirtualC64's built-in MEGA65 OpenROMs (less accurate). "
+                       + "All projects share these, except a project that already stores its own.")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundColor(.gray.opacity(0.7))
                         .fixedSize(horizontal: false, vertical: true)
