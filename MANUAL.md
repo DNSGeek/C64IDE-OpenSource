@@ -32,15 +32,15 @@ and the built-in asset editors.
 
 ### What you need
 
-| Requirement                            | Why                                                                                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS                                  | The app is built with Cocoa, AppKit and SwiftUI.                                                                                      |
-| `cc65` toolchain (`ca65`, `ld65`)      | Required for **all** assembly builds. `brew install cc65`.                                                                            |
-| VirtualC64 (built in)                  | Embedded C64 emulator. No binary needed, but it wants real C64 ROMs.                                                                  |
+| Requirement                                      | Why                                                                                                                                                                          |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS                                            | The app is built with Cocoa, AppKit and SwiftUI.                                                                                                                             |
+| `cc65` toolchain (`ca65`, `ld65`)                | Required for **all** assembly builds. `brew install cc65`.                                                                                                                   |
+| VirtualC64 (built in)                            | Embedded C64 emulator. No binary needed, but it wants real C64 ROMs.                                                                                                         |
 | VICE (`x64sc`, `x128`, `xpet`, `xvic`, `xplus4`) | Optional external emulators. `x128` is used for C128/BASIC 7.0 targets, `xpet` for PET/BASIC 4.0, `xvic` for VIC-20 (Super Expander), `xplus4` for Plus/4 and C16/BASIC 3.5. |
-| xemu (`xmega65`)                       | Optional. Required to run MEGA65 / BASIC 65 programs.                                                                                 |
-| x16emu | Optional. Required to run Commander X16 programs. Keep its `rom.bin` in the same folder. |
-| Ultimate 64 / MEGA65 hardware          | Optional. Run over the network instead of an emulator.                                                                                |
+| xemu (`xmega65`)                                 | Optional. Required to run MEGA65 / BASIC 65 programs.                                                                                                                        |
+| x16emu                                           | Optional. Required to run Commander X16 programs. Keep its `rom.bin` in the same folder.                                                                                     |
+| Ultimate 64 / MEGA65 hardware                    | Optional. Run over the network instead of an emulator.                                                                                                                       |
 
 BASIC programs are tokenized directly by the IDE and do **not** require `cc65`.
 
@@ -902,14 +902,14 @@ in mind for anything you would rather not share.
 
 **C64 IDE → Preferences…** (`⌘,`):
 
-| Section           | Contents                                                                                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tool Paths**    | `ca65`, `ld65`, VICE `x64sc` / `x128` / `xpet` / `xvic` / `xplus4`, xemu `xmega65`, `x16emu`. **Auto-Detect Paths** fills these in.                                                         |
-| **C64 Emulator**  | VirtualC64 (embedded) or VICE x64sc (external) for C64 targets.                                                                                                        |
-| **Build Options** | Generate debug info (.dbg) · Generate listing file (.lst) · Auto-run in VICE and x16emu after build · Strip whitespace when tokenizing BASIC · Show example file on launch.       |
-| **VICE Emulator** | C64 model (PAL/NTSC variants, Drean, Japanese, C64 GS), SID model (6581, 8580, 8580 + digiboost), video standard (PAL 50 Hz / NTSC 60 Hz).                             |
-| **C64 ROMs**      | KERNAL, BASIC and Character ROM paths. Applied to VirtualC64 and VICE `x64sc` only — they are C64 images, so they are not handed to the VIC-20, PET or C128 emulators. |
-| **VIC-20**        | Super Expander cartridge ROM image, passed to xvic as `-cartse`.                                                                                                       |
+| Section           | Contents                                                                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tool Paths**    | `ca65`, `ld65`, VICE `x64sc` / `x128` / `xpet` / `xvic` / `xplus4`, xemu `xmega65`, `x16emu`. **Auto-Detect Paths** fills these in.                                         |
+| **C64 Emulator**  | VirtualC64 (embedded) or VICE x64sc (external) for C64 targets.                                                                                                             |
+| **Build Options** | Generate debug info (.dbg) · Generate listing file (.lst) · Auto-run in VICE and x16emu after build · Strip whitespace when tokenizing BASIC · Show example file on launch. |
+| **VICE Emulator** | C64 model (PAL/NTSC variants, Drean, Japanese, C64 GS), SID model (6581, 8580, 8580 + digiboost), video standard (PAL 50 Hz / NTSC 60 Hz).                                  |
+| **C64 ROMs**      | KERNAL, BASIC and Character ROM paths. Applied to VirtualC64 and VICE `x64sc` only — they are C64 images, so they are not handed to the VIC-20, PET or C128 emulators.      |
+| **VIC-20**        | Super Expander cartridge ROM image, passed to xvic as `-cartse`.                                                                                                            |
 
 Validation warnings appear live as you edit paths and are debounced so they do
 not fire on every keystroke.
