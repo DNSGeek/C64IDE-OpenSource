@@ -90,7 +90,7 @@ struct ProjectBuildOptions: Codable {
     /// PAL or NTSC video standard
     var viceVideoStandard: String = "pal"
 
-    /// VICE ROM image overrides (empty strings = use VICE defaults)
+    /// ROM images for this project only (empty strings = use the global ones)
     var viceKernalROM: String = ""
     var viceBasicROM: String = ""
     var viceChargenROM: String = ""
@@ -106,7 +106,7 @@ struct ProjectBuildOptions: Codable {
 
 /// Editor session state — restored when the project is opened.
 /// Stored in the project file so it survives across machines (e.g., git clones).
-struct ProjectSession: Codable {
+struct ProjectSession: Codable, Equatable {
 
     /// Open file paths, relative to the project root
     var openFiles: [String] = []
@@ -160,6 +160,16 @@ extension C64Project {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(self)
         try data.write(to: url, options: .atomic)
+    }
+
+    /// Replaces only the session in a project file. Everything else is taken
+    /// from disk, so project changes the user chose not to save stay unsaved.
+    /// An unchanged session leaves the file alone.
+    static func updateSession(_ session: ProjectSession, at url: URL) throws {
+        var project = try load(from: url)
+        guard project.session != session else { return }
+        project.session = session
+        try project.save(to: url)
     }
 }
 

@@ -91,35 +91,11 @@ extension AppDelegate {
 
     /// Called before the app terminates. Persists session state and prompts for unsaved changes.
     @MainActor func applicationWillTerminate(_ notification: Notification) {
-        guard let wc = mainWindowController else { return }
-        let openFileURLs = wc.allEditors.compactMap { $0.document.fileURL }
-        let openFiles = openFileURLs.map { $0.path }
-        let selectedIdx: Int = {
-            if let tv = wc.editorTabView, let sel = tv.selectedTabViewItem {
-                return tv.indexOfTabViewItem(sel)
-            }
-            return 0
-        }()
-
         if ProjectManager.shared.isProjectOpen {
-            // uniquingKeysWith merges duplicates: if the same file is open in two
-            // tabs, uniqueKeysWithValues would trap at runtime.
-            let breakpoints = Dictionary(
-                wc.allEditors.compactMap { editor -> (URL, [Int])? in
-                    guard let url = editor.document.fileURL else { return nil }
-                    let lines = Array(editor.breakpointLines).sorted()
-                    return lines.isEmpty ? nil : (url, lines)
-                },
-                uniquingKeysWith: { Array(Set($0 + $1)).sorted() }
-            )
-            ProjectManager.shared.captureSession(
-                openFilePaths: openFileURLs,
-                selectedTab: selectedIdx,
-                breakpoints: breakpoints
-            )
-        } else {
-            UserDefaults.standard.set(openFiles, forKey: "openTabs")
-            UserDefaults.standard.set(selectedIdx, forKey: "selectedTab")
+            saveProjectSession()
+        } else if let session = currentEditorSession() {
+            UserDefaults.standard.set(session.files.map { $0.path }, forKey: "openTabs")
+            UserDefaults.standard.set(session.selectedTab, forKey: "selectedTab")
         }
     }
 
@@ -187,6 +163,9 @@ extension AppDelegate {
     @discardableResult
     func promptToSaveDirtyEditors() -> Bool {
         guard let wc = mainWindowController else { return true }
+        // A later Cancel keeps the window open, so show the names of any files
+        // saved here.
+        defer { wc.updateWindowTitle() }
         for editor in wc.allEditors where editor.document.isModified {
             let alert = NSAlert()
             alert.messageText = "Do you want to save changes to \"\(editor.document.displayTitle)\"?"

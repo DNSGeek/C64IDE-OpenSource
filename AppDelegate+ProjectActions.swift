@@ -59,6 +59,7 @@ extension AppDelegate {
         mainWindowController?.window?.title = "C64 IDE"
         mainWindowController?.clearGitStatus()
         rebuildRecentProjectsMenu()
+        mainWindowController?.buildConfig.removeProject()
         mainWindowController?.buildManager.project     = nil
         mainWindowController?.buildManager.projectRoot = nil
         mainWindowController?.refreshDiskHint()
@@ -145,31 +146,48 @@ extension AppDelegate {
         ProjectManager.shared.openProject(at: URL(fileURLWithPath: path))
     }
 
+    /// The files open in the editor, which of them is selected, and their
+    /// breakpoints. Untitled tabs have no file to reopen, so they are left out
+    /// of the list and of the selected index.
+    @MainActor func currentEditorSession() -> (files: [URL], selectedTab: Int, breakpoints: [URL: [Int]])? {
+        guard let wc = mainWindowController else { return nil }
+        let editors = wc.allEditors.filter { $0.document.fileURL != nil }
+        let current: EditorViewController? = wc.editorViewController
+
+        // uniquingKeysWith merges duplicates: if the same file is open in two
+        // tabs, uniqueKeysWithValues would trap at runtime.
+        let breakpoints = Dictionary(
+            editors.compactMap { editor -> (URL, [Int])? in
+                guard let url = editor.document.fileURL else { return nil }
+                let lines = Array(editor.breakpointLines).sorted()
+                return lines.isEmpty ? nil : (url, lines)
+            },
+            uniquingKeysWith: { Array(Set($0 + $1)).sorted() }
+        )
+        return (files: editors.compactMap { $0.document.fileURL },
+                selectedTab: editors.firstIndex { $0 === current } ?? 0,
+                breakpoints: breakpoints)
+    }
+
+    /// Writes the open tabs to the project file, so the project reopens the
+    /// way it was left. Call before the project's tabs are closed.
+    @MainActor func saveProjectSession() {
+        guard ProjectManager.shared.isProjectOpen, let session = currentEditorSession() else { return }
+        ProjectManager.shared.saveSession(
+            openFilePaths: session.files,
+            selectedTab: session.selectedTab,
+            breakpoints: session.breakpoints
+        )
+    }
+
     /// Saves the current project state and captures the active session.
     @MainActor @objc func saveProject(_ sender: Any?) {
         guard ProjectManager.shared.isProjectOpen else { return }
-        if let wc = mainWindowController {
-            let openFileURLs = wc.allEditors.compactMap { $0.document.fileURL }
-            let selectedIdx: Int = {
-                if let tv = wc.editorTabView, let sel = tv.selectedTabViewItem {
-                    return tv.indexOfTabViewItem(sel)
-                }
-                return 0
-            }()
-            // uniquingKeysWith merges duplicates: if the same file is open in two
-            // tabs, uniqueKeysWithValues would trap at runtime.
-            let breakpoints = Dictionary(
-                wc.allEditors.compactMap { editor -> (URL, [Int])? in
-                    guard let url = editor.document.fileURL else { return nil }
-                    let lines = Array(editor.breakpointLines).sorted()
-                    return lines.isEmpty ? nil : (url, lines)
-                },
-                uniquingKeysWith: { Array(Set($0 + $1)).sorted() }
-            )
+        if let session = currentEditorSession() {
             ProjectManager.shared.captureSession(
-                openFilePaths: openFileURLs,
-                selectedTab: selectedIdx,
-                breakpoints: breakpoints
+                openFilePaths: session.files,
+                selectedTab: session.selectedTab,
+                breakpoints: session.breakpoints
             )
         }
         do {
@@ -200,16 +218,15 @@ extension AppDelegate {
         // handleProjectDidClose calls closeAllTabs(), which discards editor
         // contents without prompting, so ask about unsaved documents first.
         guard promptToSaveDirtyEditors() else { return }
+        saveProjectSession()
         pm.closeProject()
         restoreSession()
     }
 
-    /// Saves the current document and marks the project as modified if open.
+    /// Saves the current document. This leaves the project unmodified: its
+    /// file records which tabs are open, and that is saved when it closes.
     @MainActor @objc func saveCurrentDocument(_ sender: Any?) {
         mainWindowController?.saveDocument(sender)
-        if ProjectManager.shared.isProjectOpen {
-            ProjectManager.shared.updateProject { _ in }
-        }
     }
 
     // MARK: - Recent Projects Menu
