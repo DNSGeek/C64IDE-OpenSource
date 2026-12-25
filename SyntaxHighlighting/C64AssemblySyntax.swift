@@ -858,7 +858,7 @@ struct C64AssemblySyntax {
                 pos += 1
                 while pos < length {
                     let c = nsLine.character(at: pos)
-                    if CharacterSet.alphanumerics.contains(Unicode.Scalar(c)!) {
+                    if CharacterSet.alphanumerics.contains(utf16Unit: c) {
                         pos += 1
                     } else {
                         break
@@ -874,9 +874,9 @@ struct C64AssemblySyntax {
             }
 
             // Decimal numbers
-            if CharacterSet.decimalDigits.contains(Unicode.Scalar(ch)!) {
+            if CharacterSet.decimalDigits.contains(utf16Unit: ch) {
                 let start = pos
-                while pos < length && CharacterSet.decimalDigits.contains(Unicode.Scalar(nsLine.character(at: pos))!) {
+                while pos < length && CharacterSet.decimalDigits.contains(utf16Unit: nsLine.character(at: pos)) {
                     pos += 1
                 }
                 tokens.append(AsmSyntaxToken(
@@ -892,7 +892,7 @@ struct C64AssemblySyntax {
             if ch == 0x2E { // .
                 let start = pos
                 pos += 1
-                while pos < length && CharacterSet.alphanumerics.contains(Unicode.Scalar(nsLine.character(at: pos))!) {
+                while pos < length && CharacterSet.alphanumerics.contains(utf16Unit: nsLine.character(at: pos)) {
                     pos += 1
                 }
                 let word = nsLine.substring(with: NSRange(location: start, length: pos - start))
@@ -935,12 +935,12 @@ struct C64AssemblySyntax {
             }
 
             // Words: opcodes, labels, registers
-            if CharacterSet.letters.contains(Unicode.Scalar(ch)!) || ch == 0x5F { // letter or _
+            if CharacterSet.letters.contains(utf16Unit: ch) || ch == 0x5F { // letter or _
                 let start = pos
                 pos += 1
                 while pos < length {
                     let c = nsLine.character(at: pos)
-                    if CharacterSet.alphanumerics.contains(Unicode.Scalar(c)!) || c == 0x5F {
+                    if CharacterSet.alphanumerics.contains(utf16Unit: c) || c == 0x5F {
                         pos += 1
                     } else {
                         break
@@ -970,12 +970,13 @@ struct C64AssemblySyntax {
             }
 
             // Anything else
-            tokens.append(AsmSyntaxToken(
-                range: NSRange(location: pos, length: 1),
-                type: .plain,
-                text: String(Character(UnicodeScalar(ch)!))
-            ))
-            pos += 1
+            // Take the rest of the composed character: an emoji is two or more
+            // UTF-16 units, and half of one is not a valid scalar. The sequence
+            // can start before `pos` (an accent after a letter already taken).
+            let sequence = nsLine.rangeOfComposedCharacterSequence(at: pos)
+            let range = NSRange(location: pos, length: NSMaxRange(sequence) - pos)
+            tokens.append(AsmSyntaxToken(range: range, type: .plain, text: nsLine.substring(with: range)))
+            pos = NSMaxRange(range)
             isFirstWord = false
         }
 

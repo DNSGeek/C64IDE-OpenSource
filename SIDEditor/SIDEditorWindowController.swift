@@ -33,6 +33,15 @@ class SIDEditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard promptToSaveIfNeeded() else { return false }
+        // Settled: quitting later must not ask about the same changes again.
+        isModified = false
+        return true
+    }
+
+    /// Offers to save the song before a close or quit. Returns true if the
+    /// caller may proceed.
+    func promptToSaveIfNeeded() -> Bool {
         guard isModified else { return true }
         let alert = NSAlert()
         alert.messageText = "You have unsaved changes in the SID Editor."

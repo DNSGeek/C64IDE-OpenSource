@@ -893,12 +893,12 @@ class EditorViewController: NSViewController, NSTextViewDelegate, NSTextStorageD
         // Expand to include alphanumerics, $ (hex), and % (binary)
         while start > 0 {
             let c = text.character(at: start - 1)
-            if CharacterSet.alphanumerics.contains(Unicode.Scalar(c)!) || c == 0x24 || c == 0x25 { start -= 1 }
+            if CharacterSet.alphanumerics.contains(utf16Unit: c) || c == 0x24 || c == 0x25 { start -= 1 }
             else { break }
         }
         while end < text.length {
             let c = text.character(at: end)
-            if CharacterSet.alphanumerics.contains(Unicode.Scalar(c)!) || c == 0x24 || c == 0x25 { end += 1 }
+            if CharacterSet.alphanumerics.contains(utf16Unit: c) || c == 0x24 || c == 0x25 { end += 1 }
             else { break }
         }
         guard end > start else { return }
@@ -991,33 +991,39 @@ class EditorViewController: NSViewController, NSTextViewDelegate, NSTextStorageD
         self.document = doc
     }
 
-    func saveDocument() {
+    /// Saves the document, asking for a location if it has none.
+    /// Returns true only once the file is on disk, so callers about to close
+    /// a tab, quit or build can stop when the user cancels or the write fails.
+    @discardableResult
+    func saveDocument() -> Bool {
+        guard document.fileURL != nil else { return saveDocumentAs() }
         do {
-            if document.fileURL == nil { saveDocumentAs() }
-            else { try document.save() }
-        } catch { NSAlert(error: error).runModal() }
+            try document.save()
+            return true
+        } catch {
+            NSAlert(error: error).runModal()
+            return false
+        }
     }
 
-    func saveDocumentAs() {
-        saveDocumentAs { _ in }
+    func saveDocumentAs(completion: (Bool) -> Void) {
+        completion(saveDocumentAs())
     }
 
-    func saveDocumentAs(completion: @escaping (Bool) -> Void) {
+    /// Modal by design: a panel shown with `begin` returns before the user has
+    /// answered, so choosing "Save" while quitting lost the untitled document.
+    @discardableResult
+    func saveDocumentAs() -> Bool {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.init(filenameExtension: document.fileType.rawValue)!]
         panel.nameFieldStringValue = document.displayTitle
-        panel.begin { [weak self] response in
-            if response == .OK, let url = panel.url {
-                do {
-                    try self?.document.save(to: url)
-                    completion(true)
-                } catch {
-                    NSAlert(error: error).runModal()
-                    completion(false)
-                }
-            } else {
-                completion(false)
-            }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        do {
+            try document.save(to: url)
+            return true
+        } catch {
+            NSAlert(error: error).runModal()
+            return false
         }
     }
 }

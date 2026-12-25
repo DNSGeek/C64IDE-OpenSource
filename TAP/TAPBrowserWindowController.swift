@@ -930,7 +930,6 @@ class TAPBrowserViewController: NSViewController,
             statusLabel.stringValue = "Could not decode \"\(entry.name)\" — data may be damaged."
             return
         }
-        let tempDir = FileManager.default.temporaryDirectory
         // External dependency: BasicTokenizer
         if BasicTokenizer.isTokenizedBASIC(prgData) {
             // A loader stub with machine code behind it: show the BASIC
@@ -940,17 +939,9 @@ class TAPBrowserViewController: NSViewController,
             let basicData = machineCode?.basicPortion(of: prgData) ?? prgData
 
             if let source = BasicTokenizer.detokenize(basicData) {
-                let tempURL = tempDir.appendingPathComponent("\(sanitizeForMacOS(entry.name.lowercased())).bas")
-                do {
-                    // Was a `try?`, which handed a nonexistent path to the
-                    // editor when the write failed.
-                    try source.write(to: tempURL, atomically: true, encoding: .utf8)
-                } catch {
-                    statusLabel.stringValue = "Could not stage \"\(entry.name)\": \(error.localizedDescription)"
-                    return
-                }
                 let appDelegate = NSApp.delegate as? AppDelegate
-                appDelegate?.mainWindowController?.loadDocument(from: tempURL)
+                appDelegate?.mainWindowController?.openDetokenizedBASIC(
+                    source, title: "\(sanitizeForMacOS(entry.name.lowercased())).bas")
                 if let layout = machineCode {
                     appDelegate?.openDisassembler(machineCodeFollowing: layout, in: prgData,
                                                   name: entry.name)
@@ -1007,7 +998,7 @@ class TAPBrowserViewController: NSViewController,
 
     /// Returns true if it's OK to proceed with the destructive action (open, new, close),
     /// false if the user cancelled the save prompt.
-    private func promptToSaveIfDirty() -> Bool {
+    func promptToSaveIfDirty() -> Bool {
         guard isDirty, let arc = writable else { return true }
         let alert = NSAlert()
         alert.messageText     = "Save changes to \"\(arc.archiveName)\"?"
@@ -1026,7 +1017,10 @@ class TAPBrowserViewController: NSViewController,
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        return promptToSaveIfDirty()
+        guard promptToSaveIfDirty() else { return false }
+        // Settled: quitting later must not ask about the same changes again.
+        isDirty = false
+        return true
     }
 
     // MARK: - Inline string prompt

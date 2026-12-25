@@ -155,14 +155,34 @@ extension AppDelegate {
             if !mapWC.promptToSaveIfNeeded() { return .terminateCancel }
         }
 
+        if let spriteWC = spriteEditorController {
+            if !spriteWC.promptToSaveIfNeeded() { return .terminateCancel }
+        }
+
+        if let sidWC = sidEditorController {
+            if !sidWC.promptToSaveIfNeeded() { return .terminateCancel }
+        }
+
+        if let gfxWC = gfxEditorController {
+            if !gfxWC.promptToSaveIfNeeded() { return .terminateCancel }
+        }
+
+        if let pluginWC = pluginEditorController {
+            if !pluginWC.promptToSaveIfNeeded() { return .terminateCancel }
+        }
+
+        if let tapVC = tapBrowserController?.window?.contentViewController as? TAPBrowserViewController {
+            if !tapVC.promptToSaveIfDirty() { return .terminateCancel }
+        }
+
         return .terminateNow
     }
 
     // MARK: - Window / Session Helpers
 
     /// Prompts to save each modified editor document.
-    /// Returns false if the user cancels, true otherwise.
-    /// Used on quit and before closing a project (closeAllTabs discards silently).
+    /// Returns false if the user cancels or a save fails, true otherwise.
+    /// Used on quit and before opening or closing a project (closeAllTabs discards silently).
     @MainActor
     @discardableResult
     func promptToSaveDirtyEditors() -> Bool {
@@ -178,7 +198,7 @@ extension AppDelegate {
 
             switch alert.runModal() {
             case .alertFirstButtonReturn:
-                editor.saveDocument()
+                guard editor.saveDocument() else { return false }
             case .alertSecondButtonReturn:
                 break
             default:

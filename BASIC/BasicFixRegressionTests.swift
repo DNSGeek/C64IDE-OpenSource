@@ -301,3 +301,136 @@ final class BasicFixRegressionTests: XCTestCase {
         }
     }
 }
+
+// MARK: - Long Branches
+
+final class BranchRelaxationTests: XCTestCase {
+
+    func test_short_branch_is_left_alone() {
+        let code = ["    beq skip", "    inc $D020", "skip:"]
+        XCTAssertEqual(BasicCodeGen.relaxBranches(code), code)
+    }
+
+    func test_far_forward_branch_becomes_a_jump() {
+        let filler = Array(repeating: "    jsr $FFD2", count: 50)
+        let result = BasicCodeGen.relaxBranches(["    bne skip"] + filler + ["skip:"])
+        XCTAssertEqual(result, ["    beq *+5", "    jmp skip"] + filler + ["skip:"])
+    }
+
+    func test_far_backward_branch_becomes_a_jump() {
+        let filler = Array(repeating: "    jsr $FFD2", count: 50)
+        let result = BasicCodeGen.relaxBranches(["loop:"] + filler + ["    bcc loop"])
+        XCTAssertEqual(result.suffix(2), ["    bcs *+5", "    jmp loop"])
+    }
+
+    func test_range_limits_are_exact() {
+        // 127 one-byte instructions is the furthest a forward branch reaches.
+        let reach = ["    beq skip"] + Array(repeating: "    nop", count: 127) + ["skip:"]
+        XCTAssertEqual(BasicCodeGen.relaxBranches(reach), reach)
+        let past = ["    beq skip"] + Array(repeating: "    nop", count: 128) + ["skip:"]
+        XCTAssertNotEqual(BasicCodeGen.relaxBranches(past), past)
+    }
+
+    func test_widening_one_branch_can_widen_another() {
+        // `beq a` just reaches until `bne b`, inside its span, grows by three.
+        let code = ["    beq a", "    bne b"] + Array(repeating: "    nop", count: 125)
+            + ["a:"] + Array(repeating: "    nop", count: 10) + ["b:"]
+        let result = BasicCodeGen.relaxBranches(code)
+        XCTAssertEqual(Array(result.prefix(4)),
+                       ["    bne *+5", "    jmp a", "    beq *+5", "    jmp b"])
+    }
+
+    func test_long_then_body_compiles_to_a_jump() {
+        let body = Array(repeating: "PRINT \"HI\"", count: 20).joined(separator: ":")
+        let result = BasicCompilerV2.compile("10 A=5\n20 IF A=5 THEN \(body)")
+        XCTAssertTrue(result.success)
+        XCTAssertTrue(result.assembly?.contains("*+5") ?? false)
+    }
+}
+
+// MARK: - Emoji in Source
+
+/// NSString hands out half of a surrogate pair at a time, and
+/// `Unicode.Scalar(half)!` crashed the editor on any emoji.
+final class EmojiSourceTests: XCTestCase {
+
+    private let emoji = "\u{1F600}"
+
+    /// Token ranges must advance, never overlap, and stay inside the line.
+    private func assertInOrder(_ ranges: [NSRange], in line: String) {
+        var end = 0
+        for range in ranges {
+            XCTAssertGreaterThanOrEqual(range.location, end, line)
+            XCTAssertGreaterThan(range.length, 0, line)
+            end = NSMaxRange(range)
+        }
+        XCTAssertLessThanOrEqual(end, (line as NSString).length, line)
+    }
+
+    func test_basic_highlighter_accepts_emoji_anywhere() {
+        for line in ["\(emoji) HI", "10 PRINT \(emoji)", "10 A\(emoji)=1", "10 A=1\(emoji)",
+                     "10 REM \(emoji)", "10 PRINT\"\(emoji)\"", "10 AE\u{301}=1"] {
+            assertInOrder(C64BasicSyntax.tokenize(line).map(\.range), in: line)
+        }
+    }
+
+    func test_assembly_highlighter_accepts_emoji_anywhere() {
+        for line in ["\(emoji)", "lbl\(emoji): rts", "  lda $D0\(emoji)", "  lda 12\(emoji)",
+                     "  .byte\(emoji)", "  rts ; \(emoji)"] {
+            assertInOrder(C64AssemblySyntax.tokenize(line).map(\.range), in: line)
+        }
+    }
+}
+
+// MARK: - Saving Documents
+
+final class DocumentSaveTests: XCTestCase {
+
+    func test_save_to_new_url_drops_the_placeholder_title() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(UUID().uuidString).bas")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let doc = C64Document(fileType: .basic, content: "10 END")
+        doc.customTitle = "game.bas"
+        doc.isModified = true
+        XCTAssertEqual(doc.displayTitle, "game.bas")
+
+        try doc.save(to: url)
+        XCTAssertEqual(doc.fileURL, url)
+        XCTAssertEqual(doc.displayTitle, url.lastPathComponent)
+        XCTAssertFalse(doc.isModified)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "10 END")
+    }
+
+    func test_failed_save_leaves_the_document_untitled_and_modified() {
+        let doc = C64Document(fileType: .basic, content: "10 END")
+        doc.isModified = true
+        let bad = URL(fileURLWithPath: "/no-such-folder-\(UUID().uuidString)/x.bas")
+        XCTAssertThrowsError(try doc.save(to: bad))
+        XCTAssertNil(doc.fileURL)
+        XCTAssertTrue(doc.isModified)
+    }
+}
+
+// MARK: - Project Settings
+
+final class DiskEntryTests: XCTestCase {
+
+    func test_editing_a_disk_keeps_its_manifest() {
+        let disk = ProjectDisk(label: "Boot", filename: "build/game.d81",
+                               assetFolders: ["assets"],
+                               explicitFiles: [DiskManifestEntry(sourcePath: "a.bin", cbmName: "A", fileType: 0x81)],
+                               excludes: ["*.tmp"])
+        let entry = DiskEntry(from: disk)
+        entry.label = "Renamed"
+        let saved = entry.toProjectDisk()
+
+        XCTAssertEqual(saved.id, disk.id)
+        XCTAssertEqual(saved.label, "Renamed")
+        XCTAssertEqual(saved.assetFolders, ["assets"])
+        XCTAssertEqual(saved.explicitFiles.map(\.sourcePath), ["a.bin"])
+        XCTAssertEqual(saved.explicitFiles.first?.fileType, 0x81)
+        XCTAssertEqual(saved.excludes, ["*.tmp"])
+    }
+}

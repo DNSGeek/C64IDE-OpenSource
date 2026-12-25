@@ -86,9 +86,13 @@ public class C64Document {
 
     /// Saves the current document content to a new URL, updating the file reference.
     public func save(to url: URL) throws {
-        self.fileURL = url
-        self.fileType = C64FileType.from(extension: url.pathExtension)
-        try save()
+        // Write first: if this throws, the document must not end up pointing
+        // at a file that was never created.
+        try content.write(to: url, atomically: true, encoding: .utf8)
+        fileURL = url
+        fileType = C64FileType.from(extension: url.pathExtension)
+        customTitle = nil       // the file name takes over from a placeholder title
+        isModified = false
     }
 
     /// Re-reads the document's content from its backing file URL.

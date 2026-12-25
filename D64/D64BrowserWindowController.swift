@@ -315,7 +315,7 @@ class D64BrowserViewController: NSViewController, NSTableViewDataSource, NSTable
     var hasUnsavedChanges: Bool { diskImage?.isModified ?? false }
 
     /// Prompts the user to save unsaved changes before closing.
-    /// Returns `true` if the user proceeds (save, don't save, or cancel handled).
+    /// Returns `false` if the user cancels or the save does not complete.
     func promptToSaveIfNeeded() -> Bool {
         guard let disk = diskImage, disk.isModified else { return true }
 
@@ -331,13 +331,15 @@ class D64BrowserViewController: NSViewController, NSTableViewDataSource, NSTable
 
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            if let url = disk.fileURL {
-                try? disk.save()
+            guard let url = disk.fileURL else { return saveAs(disk: disk) }
+            do {
+                try disk.save()
                 loadedModificationDate = Self.modificationDate(of: url)
-            } else {
-                saveAs(disk: disk)
+                return true
+            } catch {
+                NSAlert(error: error).runModal()
+                return false
             }
-            return true
         case .alertSecondButtonReturn:
             return true
         default:
@@ -487,24 +489,27 @@ class D64BrowserViewController: NSViewController, NSTableViewDataSource, NSTable
         saveAs(disk: disk)
     }
 
-    private func saveAs(disk: any DiskImage) {
+    /// Modal, so `promptToSaveIfNeeded` knows the outcome before a quit or
+    /// close goes ahead. Returns true once the image is on disk.
+    @discardableResult
+    private func saveAs(disk: any DiskImage) -> Bool {
         let isD81 = disk is D81Image
         let ext   = isD81 ? "d81" : "d64"
         let panel = NSSavePanel()
         panel.allowedContentTypes    = [.init(filenameExtension: ext)!]
         panel.nameFieldStringValue   = "\(disk.diskName.trimmingCharacters(in: .whitespaces)).\(ext)"
 
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
-            do {
-                try disk.save(to: url)
-                self?.loadedModificationDate = Self.modificationDate(of: url)
-                let formatTag = isD81 ? "D81" : "D64"
-                self?.view.window?.title = "\(formatTag) — \(url.lastPathComponent)"
-                self?.statusLabel.stringValue = "Saved to \(url.lastPathComponent)"
-            } catch {
-                NSAlert(error: error).runModal()
-            }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        do {
+            try disk.save(to: url)
+            loadedModificationDate = Self.modificationDate(of: url)
+            let formatTag = isD81 ? "D81" : "D64"
+            view.window?.title = "\(formatTag) — \(url.lastPathComponent)"
+            statusLabel.stringValue = "Saved to \(url.lastPathComponent)"
+            return true
+        } catch {
+            NSAlert(error: error).runModal()
+            return false
         }
     }
 
@@ -648,7 +653,6 @@ class D64BrowserViewController: NSViewController, NSTableViewDataSource, NSTable
         }
 
         let prgData = disk.extractPRG(entry)
-        let tempDir = FileManager.default.temporaryDirectory
 
         if BasicTokenizer.isTokenizedBASIC(prgData) {
             // A loader stub with machine code behind it: show the BASIC
@@ -658,11 +662,9 @@ class D64BrowserViewController: NSViewController, NSTableViewDataSource, NSTable
             let basicData = machineCode?.basicPortion(of: prgData) ?? prgData
 
             if let source = BasicTokenizer.detokenize(basicData) {
-                let tempURL = tempDir.appendingPathComponent("\(sanitizeForMacOS(entry.name.lowercased())).bas")
-                try? source.write(to: tempURL, atomically: true, encoding: .utf8)
-
                 if let appDelegate = NSApp.delegate as? AppDelegate {
-                    appDelegate.mainWindowController?.loadDocument(from: tempURL)
+                    appDelegate.mainWindowController?.openDetokenizedBASIC(
+                        source, title: "\(sanitizeForMacOS(entry.name.lowercased())).bas")
                     if let layout = machineCode {
                         appDelegate.openDisassembler(machineCodeFollowing: layout, in: prgData,
                                                      name: entry.name)
