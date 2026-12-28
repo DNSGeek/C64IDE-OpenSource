@@ -221,3 +221,116 @@ final class ReferencePanelDialectTests: XCTestCase {
         }
     }
 }
+
+// ═══════════════════════════════════════════════════════════
+// MARK: - MemoryReferenceDialectTests
+// ═══════════════════════════════════════════════════════════
+
+/// Covers the Memory tab following the active dialect's target machine.
+final class MemoryReferenceDialectTests: XCTestCase {
+
+    private var previousDialect: BasicDialect?
+
+    override func setUp() {
+        super.setUp()
+        previousDialect = BasicDialectManager.shared.activeDialect
+        if BasicDialectManager.shared.availableDialects.isEmpty {
+            BasicDialectManager.shared.loadDefaultPlugins()
+        }
+        BasicDialectManager.shared.setActiveDialect(nil)
+    }
+
+    override func tearDown() {
+        BasicDialectManager.shared.setActiveDialect(previousDialect)
+        super.tearDown()
+    }
+
+    private func makeLoadedPanel() -> MemoryReferenceViewController {
+        let vc = MemoryReferenceViewController()
+        _ = vc.view
+        return vc
+    }
+
+    private func activateC128() throws {
+        let dialect = try XCTUnwrap(BasicDialectManager.shared.availableDialects.first {
+            $0.targetMachine == .c128
+        }, "BASIC 7.0 plugin should be bundled with the app")
+        BasicDialectManager.shared.setActiveDialect(dialect)
+    }
+
+    func test_switchingToC128AndBackSwapsTheMap() throws {
+        let panel = makeLoadedPanel()
+        XCTAssertEqual(panel.mapTitle, "C64 memory map")
+        XCTAssertFalse(panel.allEntries.contains { $0.address == 0xD500 })
+
+        try activateC128()
+        XCTAssertEqual(panel.mapTitle, "C128 memory map")
+        XCTAssertTrue(panel.allEntries.contains { $0.address == 0xD500 })
+
+        BasicDialectManager.shared.setActiveDialect(nil)
+        XCTAssertEqual(panel.mapTitle, "C64 memory map")
+        XCTAssertFalse(panel.allEntries.contains { $0.address == 0xD500 })
+    }
+
+    func test_searchSurvivesDialectChange() throws {
+        let panel = makeLoadedPanel()
+        panel.filter(by: "TXTTAB")
+        try activateC128()
+        XCTAssertEqual(panel.filteredEntries.map(\.address), [0x002D])
+    }
+
+    /// Cursor tracking takes the first match, so an overlap would hide an entry.
+    func test_c128EntriesDoNotOverlap() {
+        let entries = C128Reference.memoryMapEntries
+        for (a, b) in zip(entries, entries.dropFirst()) {
+            XCTAssertLessThan(a.endAddress ?? a.address, b.address,
+                              "\(a.name) overlaps \(b.name)")
+        }
+    }
+
+    func test_otherMachinesGetTheirOwnSortedMaps() throws {
+        let panel = makeLoadedPanel()
+        let expected: [(BasicMachine, String)] = [
+            (.vic20, "VIC-20 memory map"),
+            (.pet, "PET (BASIC 4.0) memory map"),
+            (.plus4, "Plus/4 and C16 memory map"),
+            (.mega65, "MEGA65 memory map"),
+            (.x16, "Commander X16 memory map"),
+        ]
+        for (machine, title) in expected {
+            let dialect = try XCTUnwrap(BasicDialectManager.shared.availableDialects.first {
+                $0.targetMachine == machine
+            }, "a \(machine) plugin should be bundled with the app")
+            BasicDialectManager.shared.setActiveDialect(dialect)
+            XCTAssertEqual(panel.mapTitle, title)
+            for (a, b) in zip(panel.allEntries, panel.allEntries.dropFirst()) {
+                XCTAssertLessThan(a.endAddress ?? a.address, b.address,
+                                  "\(title): \(a.name) overlaps \(b.name)")
+            }
+        }
+    }
+
+    func test_kernalTabFollowsMachineAndTablesAreOrdered() throws {
+        let vc = KernalListViewController()
+        _ = vc.view
+        XCTAssertEqual(vc.tableTitle, "C64 KERNAL")
+        try activateC128()
+        XCTAssertEqual(vc.tableTitle, "C128 KERNAL")
+        XCTAssertTrue(vc.allItems.contains { $0.name == "JSRFAR" })
+
+        for table in [CBMKernalReference.c128, CBMKernalReference.vic20,
+                      CBMKernalReference.pet, CBMKernalReference.plus4,
+                      CBMKernalReference.mega65, X16Reference.kernalRoutines] {
+            for (a, b) in zip(table, table.dropFirst()) {
+                XCTAssertLessThan(a.address, b.address, "\(a.name) / \(b.name)")
+            }
+        }
+    }
+
+    func test_c64HardwareVectorsAreNotHiddenByKernalRange() {
+        XCTAssertEqual(C64Reference.lookup(address: 0xFFF9)?.name, "KERNAL ROM / RAM")
+        XCTAssertEqual(C64Reference.lookup(address: 0xFFFA)?.name, "NMI Vector (hardware)")
+        XCTAssertEqual(C64Reference.lookup(address: 0xFFFC)?.name, "RESET Vector (hardware)")
+        XCTAssertEqual(C64Reference.lookup(address: 0xFFFF)?.name, "IRQ Vector (hardware)")
+    }
+}

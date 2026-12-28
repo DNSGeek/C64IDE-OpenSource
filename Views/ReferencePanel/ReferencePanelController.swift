@@ -830,8 +830,12 @@ class MemoryReferenceViewController: NSViewController, NSTableViewDataSource, NS
     private var detailView: NSTextView!
     private var detailScrollView: NSScrollView!
 
-    private var allEntries: [MemoryMapEntry] = []
-    private var filteredEntries: [MemoryMapEntry] = []
+    private var titleLabel: NSTextField!
+
+    private(set) var allEntries: [MemoryMapEntry] = []
+    private(set) var filteredEntries: [MemoryMapEntry] = []
+    private(set) var mapTitle = ""
+    private var currentSearchQuery = ""
 
     private var bgColor: NSColor { AppTheme.current.panelBackground }
 
@@ -843,15 +847,61 @@ class MemoryReferenceViewController: NSViewController, NSTableViewDataSource, NS
         super.viewDidLoad()
         buildEntries()
         setupUI()
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(dialectDidChange(_:)),
+            name: .basicDialectDidChange,
+            object: nil
+        )
     }
 
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    /// Swaps in the map for the new dialect's machine, keeping the search applied.
+    @objc private func dialectDidChange(_ note: Notification) {
+        if Thread.isMainThread {
+            rebuildForDialectChange()
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.rebuildForDialectChange() }
+        }
+    }
+
+    private func rebuildForDialectChange() {
+        buildEntries()
+        titleLabel.stringValue = mapTitle
+        filter(by: currentSearchQuery)
+        // Don't leave the old machine's detail text behind an empty list.
+        if filteredEntries.isEmpty { detailView.string = "" }
+    }
+
+    /// C64 dialects and plain BASIC V2 show the C64 map, and the title says so.
     private func buildEntries() {
-        allEntries = C64Reference.zeroPageEntries + C64Reference.stackAndBufferEntries +
-            C64Reference.screenMemoryEntries + C64Reference.basicAreaEntries +
-            C64Reference.vicRegisters + C64Reference.sidRegisters +
-            C64Reference.colorRAMEntries + C64Reference.cia1Registers +
-            C64Reference.cia2Registers + C64Reference.kernalAreaEntries
-        allEntries.sort { $0.address < $1.address }
+        switch BasicDialectManager.shared.activeDialect?.targetMachine {
+        case .c128:
+            mapTitle = "C128 memory map"
+            allEntries = C128Reference.memoryMapEntries
+        case .vic20:
+            mapTitle = "VIC-20 memory map"
+            allEntries = CBMMachineReference.vic20
+        case .pet:
+            mapTitle = "PET (BASIC 4.0) memory map"
+            allEntries = CBMMachineReference.pet
+        case .plus4:
+            mapTitle = "Plus/4 and C16 memory map"
+            allEntries = CBMMachineReference.plus4
+        case .mega65:
+            mapTitle = "MEGA65 memory map"
+            allEntries = MEGA65Reference.memoryMapEntries
+        case .x16:
+            mapTitle = "Commander X16 memory map"
+            allEntries = X16Reference.memoryMapEntries
+        case .c64, nil:
+            mapTitle = "C64 memory map"
+            allEntries = C64Reference.allMemoryMapEntries.sorted { $0.address < $1.address }
+        }
         filteredEntries = allEntries
     }
 
@@ -874,6 +924,11 @@ class MemoryReferenceViewController: NSViewController, NSTableViewDataSource, NS
         tableScrollView.backgroundColor = bgColor
         view.addSubview(tableScrollView)
 
+        titleLabel = NSTextField(labelWithString: mapTitle)
+        titleLabel.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        titleLabel.textColor = AppTheme.current.panelText
+        view.addSubview(titleLabel)
+
         let detail = makeReferenceDetailTextView()
         detailScrollView = detail.scrollView
         detailView = detail.textView
@@ -889,9 +944,11 @@ class MemoryReferenceViewController: NSViewController, NSTableViewDataSource, NS
         super.viewDidLayout()
         let bounds = view.bounds
         guard bounds.height > 0 else { return }
+        let titleHeight: CGFloat = 18
         let listHeight = bounds.height * 0.55
         let detailHeight = bounds.height - listHeight
-        tableScrollView.frame = NSRect(x: 0, y: detailHeight, width: bounds.width, height: listHeight)
+        titleLabel.frame = NSRect(x: 8, y: bounds.height - titleHeight, width: bounds.width - 16, height: titleHeight)
+        tableScrollView.frame = NSRect(x: 0, y: detailHeight, width: bounds.width, height: listHeight - titleHeight)
         detailScrollView.frame = NSRect(x: 0, y: 0, width: bounds.width, height: detailHeight)
     }
 
@@ -923,7 +980,7 @@ class MemoryReferenceViewController: NSViewController, NSTableViewDataSource, NS
         switch entry.chip {
         case .vic:  cell?.textField?.textColor = AppTheme.current.asmVIC
         case .sid:  cell?.textField?.textColor = AppTheme.current.asmSID
-        case .cia1, .cia2: cell?.textField?.textColor = AppTheme.current.asmDirective
+        case .cia1, .cia2, .mmu, .vdc: cell?.textField?.textColor = AppTheme.current.asmDirective
         default: cell?.textField?.textColor = AppTheme.current.panelText
         }
         return cell
@@ -948,6 +1005,7 @@ class MemoryReferenceViewController: NSViewController, NSTableViewDataSource, NS
 
     /// Filters entries by name, address, or description.
     func filter(by query: String) {
+        currentSearchQuery = query
         if query.isEmpty { filteredEntries = allEntries }
         else {
             let q = query.uppercased()
@@ -964,6 +1022,7 @@ class MemoryReferenceViewController: NSViewController, NSTableViewDataSource, NS
     func applyTheme() {
         guard view.window != nil else { return }
         tableView.backgroundColor = AppTheme.current.panelBackground
+        titleLabel.textColor = AppTheme.current.panelText
         tableScrollView.backgroundColor = AppTheme.current.panelBackground
         detailView.backgroundColor = AppTheme.current.panelDetailBackground
         detailView.textColor = AppTheme.current.panelText
@@ -1006,8 +1065,12 @@ class KernalListViewController: NSViewController, NSTableViewDataSource, NSTable
         let kernalRoutine: C64Reference.KernalRoutine?
     }
 
-    private var allItems: [DisplayItem] = []
-    private var filteredItems: [DisplayItem] = []
+    private var titleLabel: NSTextField!
+
+    private(set) var allItems: [DisplayItem] = []
+    private(set) var filteredItems: [DisplayItem] = []
+    private(set) var tableTitle = ""
+    private var currentSearchQuery = ""
 
     private var bgColor: NSColor { AppTheme.current.panelBackground }
 
@@ -1020,9 +1083,70 @@ class KernalListViewController: NSViewController, NSTableViewDataSource, NSTable
         buildItemList()
         filteredItems = allItems
         setupUI()
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(dialectDidChange(_:)),
+            name: .basicDialectDidChange,
+            object: nil
+        )
     }
 
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    /// Swaps in the table for the new dialect's machine, keeping the filters.
+    @objc private func dialectDidChange(_ note: Notification) {
+        if Thread.isMainThread {
+            rebuildForDialectChange()
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.rebuildForDialectChange() }
+        }
+    }
+
+    private func rebuildForDialectChange() {
+        buildItemList()
+        titleLabel.stringValue = tableTitle
+        filter(by: currentSearchQuery)
+        if filteredItems.isEmpty {
+            detailView.string = ""
+        } else {
+            tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+            showDetail(for: 0)
+        }
+    }
+
+    /// C64 dialects and plain BASIC V2 show the C64 table, and the title says so.
     private func buildItemList() {
+        allItems = []
+        switch BasicDialectManager.shared.activeDialect?.targetMachine {
+        case .c128:  showTable("C128 KERNAL", CBMKernalReference.c128)
+        case .vic20: showTable("VIC-20 KERNAL", CBMKernalReference.vic20)
+        case .pet:   showTable("PET (BASIC 4.0) KERNAL", CBMKernalReference.pet)
+        case .plus4: showTable("Plus/4 and C16 KERNAL", CBMKernalReference.plus4)
+        case .mega65: showTable("MEGA65 KERNAL", CBMKernalReference.mega65)
+        case .x16:   showTable("Commander X16 KERNAL", X16Reference.kernalRoutines)
+        case .c64, nil: buildC64ItemList()
+        }
+    }
+
+    private func showTable(_ title: String, _ routines: [C64Reference.KernalRoutine]) {
+        tableTitle = title
+        allItems = routines.map { kr in
+            let category: C64ROMSymbols.Category
+            switch kr.address {
+            case 0xFEA8...: category = .kernalJumpTable   // the X16 table starts here
+            case 0xC000..<0xF000: category = .kernalEditor
+            default: category = .kernalInternal
+            }
+            return DisplayItem(address: kr.address, name: kr.name, category: category,
+                               romSymbol: nil, kernalRoutine: kr)
+        }
+    }
+
+    private func buildC64ItemList() {
+        tableTitle = "C64 KERNAL"
         // Build a lookup of KERNAL jump table routines by address for merging
         var kernalByAddr: [UInt16: C64Reference.KernalRoutine] = [:]
         for kr in C64Reference.kernalRoutines { kernalByAddr[kr.address] = kr }
@@ -1066,6 +1190,11 @@ class KernalListViewController: NSViewController, NSTableViewDataSource, NSTable
         categoryPopup.action = #selector(categoryChanged(_:))
         view.addSubview(categoryPopup)
 
+        titleLabel = NSTextField(labelWithString: tableTitle)
+        titleLabel.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        titleLabel.textColor = AppTheme.current.panelText
+        view.addSubview(titleLabel)
+
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("krn"))
         column.width = 300
 
@@ -1100,9 +1229,11 @@ class KernalListViewController: NSViewController, NSTableViewDataSource, NSTable
         let bounds = view.bounds
         guard bounds.height > 0 else { return }
         let popupH: CGFloat = 26
-        let listHeight = (bounds.height - popupH) * 0.55
-        let detailHeight = bounds.height - popupH - listHeight
-        categoryPopup.frame = NSRect(x: 0, y: bounds.height - popupH, width: bounds.width, height: popupH)
+        let titleH: CGFloat = 18
+        let listHeight = (bounds.height - popupH - titleH) * 0.55
+        let detailHeight = bounds.height - popupH - titleH - listHeight
+        titleLabel.frame = NSRect(x: 8, y: bounds.height - titleH, width: bounds.width - 16, height: titleH)
+        categoryPopup.frame = NSRect(x: 0, y: bounds.height - titleH - popupH, width: bounds.width, height: popupH)
         tableScrollView.frame = NSRect(x: 0, y: detailHeight, width: bounds.width, height: listHeight)
         detailScrollView.frame = NSRect(x: 0, y: 0, width: bounds.width, height: detailHeight)
     }
@@ -1245,15 +1376,7 @@ class KernalListViewController: NSViewController, NSTableViewDataSource, NSTable
     }
 
     @objc private func categoryChanged(_ sender: NSPopUpButton) {
-        let idx = sender.indexOfSelectedItem
-        if idx == 0 {
-            filteredItems = allItems
-        } else {
-            let cats = C64ROMSymbols.Category.allCases
-            let selectedCat = cats[idx - 1]
-            filteredItems = allItems.filter { $0.category == selectedCat }
-        }
-        tableView.reloadData()
+        filter(by: currentSearchQuery)
         if !filteredItems.isEmpty {
             tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
             showDetail(for: 0)
@@ -1262,6 +1385,7 @@ class KernalListViewController: NSViewController, NSTableViewDataSource, NSTable
 
     /// Filters items by query and selected category.
     func filter(by query: String) {
+        currentSearchQuery = query
         let selectedCat: C64ROMSymbols.Category?
         if categoryPopup.indexOfSelectedItem > 0 {
             selectedCat = C64ROMSymbols.Category.allCases[categoryPopup.indexOfSelectedItem - 1]
@@ -1295,6 +1419,7 @@ class KernalListViewController: NSViewController, NSTableViewDataSource, NSTable
     func applyTheme() {
         guard view.window != nil else { return }
         tableView.backgroundColor = AppTheme.current.panelBackground
+        titleLabel.textColor = AppTheme.current.panelText
         tableScrollView.backgroundColor = AppTheme.current.panelBackground
         detailView.backgroundColor = AppTheme.current.panelDetailBackground
         detailView.textColor = AppTheme.current.panelText
