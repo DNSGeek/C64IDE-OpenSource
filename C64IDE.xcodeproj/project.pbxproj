@@ -103,6 +103,11 @@
 		AA000004 /* C64AssemblySyntax.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000004 /* C64AssemblySyntax.swift */; };
 		AA000005 /* SyntaxHighlighter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000005 /* SyntaxHighlighter.swift */; };
 		AA000006 /* C64Reference.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000006 /* C64Reference.swift */; };
+		AA00C128 /* C128Reference.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00C128 /* C128Reference.swift */; };
+		AA00CB80 /* CBMMachineReference.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00CB80 /* CBMMachineReference.swift */; };
+		AA00CB81 /* MEGA65Reference.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00CB81 /* MEGA65Reference.swift */; };
+		AA00CB83 /* X16Reference.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00CB83 /* X16Reference.swift */; };
+		AA00CB82 /* CBMKernalReference.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00CB82 /* CBMKernalReference.swift */; };
 		AA000007 /* LineNumberGutter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000007 /* LineNumberGutter.swift */; };
 		AA000008 /* MainWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000008 /* MainWindowController.swift */; };
 		AA000009 /* DocumentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000009 /* DocumentModel.swift */; };
@@ -229,6 +234,11 @@
 		AB000004 /* C64AssemblySyntax.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = C64AssemblySyntax.swift; sourceTree = "<group>"; };
 		AB000005 /* SyntaxHighlighter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntaxHighlighter.swift; sourceTree = "<group>"; };
 		AB000006 /* C64Reference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = C64Reference.swift; sourceTree = "<group>"; };
+		AB00C128 /* C128Reference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = C128Reference.swift; sourceTree = "<group>"; };
+		AB00CB80 /* CBMMachineReference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CBMMachineReference.swift; sourceTree = "<group>"; };
+		AB00CB81 /* MEGA65Reference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MEGA65Reference.swift; sourceTree = "<group>"; };
+		AB00CB83 /* X16Reference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = X16Reference.swift; sourceTree = "<group>"; };
+		AB00CB82 /* CBMKernalReference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CBMKernalReference.swift; sourceTree = "<group>"; };
 		AB000007 /* LineNumberGutter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineNumberGutter.swift; sourceTree = "<group>"; };
 		AB000008 /* MainWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowController.swift; sourceTree = "<group>"; };
 		AB000009 /* DocumentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentModel.swift; sourceTree = "<group>"; };
@@ -537,6 +547,11 @@
 			isa = PBXGroup;
 			children = (
 				AB000006 /* C64Reference.swift */,
+				AB00C128 /* C128Reference.swift */,
+				AB00CB80 /* CBMMachineReference.swift */,
+				AB00CB81 /* MEGA65Reference.swift */,
+				AB00CB83 /* X16Reference.swift */,
+				AB00CB82 /* CBMKernalReference.swift */,
 				AB000009 /* DocumentModel.swift */,
 				1347C3872FAEFBDC00FC1CBB /* C64Timing.swift */,
 				1347C3882FAEFBDC00FC1CBB /* FileWatcher.swift */,
@@ -767,6 +782,11 @@
 				13651BE62F7217DC001749B5 /* CharEditorWindowController.swift in Sources */,
 				AA000005 /* SyntaxHighlighter.swift in Sources */,
 				AA000006 /* C64Reference.swift in Sources */,
+				AA00C128 /* C128Reference.swift in Sources */,
+				AA00CB80 /* CBMMachineReference.swift in Sources */,
+				AA00CB81 /* MEGA65Reference.swift in Sources */,
+				AA00CB83 /* X16Reference.swift in Sources */,
+				AA00CB82 /* CBMKernalReference.swift in Sources */,
 				AA000007 /* LineNumberGutter.swift in Sources */,
 				AA000008 /* MainWindowController.swift in Sources */,
 				131C459B2F75814300835980 /* ImageConverterWindowController.swift in Sources */,

@@ -42,6 +42,22 @@ public enum C64Chip: String {
     case cia1   = "CIA #1 (6526)"
     case cia2   = "CIA #2 (6526)"
     case cpu    = "CPU (6510)"
+    case cpu8502 = "CPU (8502)"
+    case mmu    = "MMU (8722)"
+    case vdc    = "VDC (8563)"
+    case cpu6502 = "CPU (6502)"
+    case cpu8501 = "CPU (7501/8501)"
+    case vic1   = "VIC (6560/6561)"
+    case via    = "VIA (6522)"
+    case pia    = "PIA (6520)"
+    case crtc   = "CRTC (6545)"
+    case ted    = "TED (7360/8360)"
+    case cpu45  = "CPU (45GS02)"
+    case vic4   = "VIC-IV"
+    case dma    = "DMAgic"
+    case cpu65c02 = "CPU (65C02)"
+    case vera   = "VERA"
+    case ym     = "YM2151"
     case kernal = "KERNAL ROM"
     case basic  = "BASIC ROM"
     case ram    = "RAM"
@@ -577,8 +593,8 @@ public struct C64Reference {
     // ══════════════════════════════════════════════════════════
 
     public static let kernalAreaEntries: [MemoryMapEntry] = [
-        MemoryMapEntry(address: 0xE000, endAddress: 0xFFFF, name: "KERNAL ROM / RAM", chip: .kernal,
-            description: "8KB KERNAL ROM ($E000-$FFFF). Banked via $0001 bit 1: 1=KERNAL ROM visible, 0=RAM. Contains screen editor, I/O routines, and the KERNAL jump table at $FF81-$FFF3.", bits: nil),
+        MemoryMapEntry(address: 0xE000, endAddress: 0xFFF9, name: "KERNAL ROM / RAM", chip: .kernal,
+            description: "8KB KERNAL ROM ($E000-$FFFF; the hardware vectors at $FFFA-$FFFF have their own entries). Banked via $0001 bit 1: 1=KERNAL ROM visible, 0=RAM. Contains screen editor, I/O routines, and the KERNAL jump table at $FF81-$FFF3.", bits: nil),
         MemoryMapEntry(address: 0xFFFA, endAddress: 0xFFFB, name: "NMI Vector (hardware)", chip: .kernal,
             description: "Hardware NMI vector. Default: $FE43.", bits: nil),
         MemoryMapEntry(address: 0xFFFC, endAddress: 0xFFFD, name: "RESET Vector (hardware)", chip: .kernal,
