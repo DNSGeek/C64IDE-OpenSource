@@ -12,9 +12,9 @@ struct BasicSyntaxChecker {
 
     let dialect: BasicDialect?
     private let matcher: BasicKeywordMatcher
-    /// Dialects with inline assembly (Vision BASIC) switch modes with
-    /// ASSEM ... BASIC. Lines inside that region are 6502 mnemonics in
-    /// brackets, which the BASIC parser must not see.
+    /// Dialects with inline assembly (Vision BASIC) are compiled languages
+    /// whose grammar (data rows, `;` comments, `NAME:` calls, assembler) the
+    /// V2 parser cannot read, so only line numbers and targets are checked.
     private let hasInlineAssembly: Bool
 
     init(dialect: BasicDialect?) {
@@ -28,9 +28,7 @@ struct BasicSyntaxChecker {
             }
         }
         self.matcher = BasicKeywordMatcher(keywords: keywords)
-        let names = Set(dialect?.keywords.map { $0.keyword.uppercased() } ?? [])
-        self.hasInlineAssembly = !(dialect?.assemblerMnemonics ?? []).isEmpty
-            && names.contains("ASSEM") && names.contains("BASIC")
+        self.hasInlineAssembly = dialect?.usesInlineAssembly ?? false
     }
 
     /// Keywords whose following integer literal(s) are line-number targets.
@@ -50,7 +48,6 @@ struct BasicSyntaxChecker {
         var parserLines: [String] = []
         var definedLines = Set<Int>()
         var previousNumber: Int?
-        var inAssembly = false
 
         for (index, raw) in rawLines.enumerated() {
             guard let parts = Self.split(raw) else {
@@ -81,18 +78,12 @@ struct BasicSyntaxChecker {
             }
             // (numbers above 63999 are reported by the parser, with position)
 
-            var skip = false
-            if hasInlineAssembly {
-                var lexer = BasicLexer(parts.content, matcher: matcher)
-                let tokens = lexer.tokenize()
-                // Bracketed mnemonics can also appear on an ordinary line.
-                if inAssembly || parts.content.contains("[") { skip = true }
-                for token in tokens {
-                    if token == .keyword("ASSEM") { inAssembly = true }
-                    if token == .keyword("BASIC") { inAssembly = false }
-                }
-            }
-            parserLines.append(skip ? "" : raw)
+            parserLines.append(raw)
+        }
+
+        if hasInlineAssembly {
+            diagnostics += inlineAssemblyTargets(rawLines, defined: definedLines)
+            return diagnostics.sorted(by: SyntaxDiagnostic.displayOrder)
         }
 
         // Pass 2: the parser.
@@ -145,6 +136,29 @@ struct BasicSyntaxChecker {
         }
 
         return diagnostics.sorted(by: SyntaxDiagnostic.displayOrder)
+    }
+
+    // MARK: - Inline-Assembly Targets
+
+    private func inlineAssemblyTargets(_ lines: [String], defined: Set<Int>) -> [SyntaxDiagnostic] {
+        // JMP and JSR are left out: their number may be a machine address.
+        let checked = Set(["GOTO", "GOSUB", "THEN", "ELSE", "RESTORE", "TRAP"]
+                          + InlineAssemblyReferences.branches)
+        var diagnostics: [SyntaxDiagnostic] = []
+        for (index, raw) in lines.enumerated() {
+            guard let parts = Self.split(raw), parts.digits != nil else { continue }
+            let characters = Array(parts.content)
+            for reference in InlineAssemblyReferences.find(in: parts.content)
+            where checked.contains(reference.keyword) && !defined.contains(reference.line) {
+                diagnostics.append(SyntaxDiagnostic(
+                    line: index,
+                    column: parts.contentOffset
+                        + String(characters[..<reference.range.lowerBound]).utf16.count,
+                    length: reference.range.count,
+                    message: "Line \(reference.line) does not exist"))
+            }
+        }
+        return diagnostics
     }
 
     // MARK: - Line Splitting

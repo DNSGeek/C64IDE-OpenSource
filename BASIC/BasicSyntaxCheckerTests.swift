@@ -280,4 +280,26 @@ final class BasicSyntaxCheckerTests: XCTestCase {
         """
         XCTAssertEqual(messages(src, dialect: inlineAsmDialect), [])
     }
+
+    func test_inline_assembly_dialect_accepts_crunched_vision_source() {
+        let src = """
+        10 TAG CRUNCH
+        20 8,25,34,,,0
+        30 CODE---XX---
+        40 LET<KIB=16:; COMMENT, GOTO 999
+        50 PRINT"GOTO 999";A$;B$
+        60 [LDA#1:BNE50:JSR65490
+        70 GOSUB10,20:IFA=1THEN60
+        """
+        XCTAssertEqual(messages(src, dialect: inlineAsmDialect), [])
+    }
+
+    func test_inline_assembly_dialect_reports_missing_targets() {
+        let src = """
+        10 [BNE99
+        20 GOSUB10,98
+        """
+        XCTAssertEqual(messages(src, dialect: inlineAsmDialect),
+                       ["Line 99 does not exist", "Line 98 does not exist"])
+    }
 }

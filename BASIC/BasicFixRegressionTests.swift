@@ -21,6 +21,30 @@ import XCTest
 
 final class BasicFixRegressionTests: XCTestCase {
 
+    // MARK: Inline-assembly (Vision BASIC) renumbering
+
+    private func renumberInlineAssembly(_ content: String) -> String {
+        let mapping = [10: 100, 20: 200]
+        return InlineAssemblyReferences.renumber(content, mapping: mapping)
+    }
+
+    func test_inline_assembly_renumber_follows_crunched_references() {
+        XCTAssertEqual(renumberInlineAssembly("GOSUB10,20:IFA=1THEN20"),
+                       "GOSUB100,200:IFA=1THEN200")
+        XCTAssertEqual(renumberInlineAssembly("[BNE10:BEQ#3:JMP20"), "[BNE100:BEQ#3:JMP200")
+        XCTAssertEqual(renumberInlineAssembly("DO10,20:TRAP20,E:INTERRUPT10,20"),
+                       "DO100,20:TRAP200,E:INTERRUPT10,200")
+        XCTAssertEqual(renumberInlineAssembly("POINTTAG A=10,TAG B=20"),
+                       "POINTTAG A=100,TAG B=200")
+    }
+
+    func test_inline_assembly_renumber_leaves_strings_and_comments() {
+        XCTAssertEqual(renumberInlineAssembly("PRINT\"GOTO10\";A:GOTO10:; GOTO20"),
+                       "PRINT\"GOTO10\";A:GOTO100:; GOTO20")
+        XCTAssertEqual(renumberInlineAssembly("[BEQ10; THEN20"), "[BEQ100; THEN20")
+        XCTAssertEqual(renumberInlineAssembly("REM GOTO10"), "REM GOTO10")
+    }
+
     // Helper: strips the trailing .eof token
     private func tok(_ line: String) -> [BasicToken] {
         var result = tokenize(line)
