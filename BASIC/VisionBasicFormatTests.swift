@@ -61,6 +61,29 @@ final class VisionBasicFormatTests: XCTestCase {
         XCTAssertEqual(words, ["SIDCLR", "PAUSE", "COMP"])
     }
 
+    func testHoverFindsKeywordsWithoutDelimiters() {
+        let manager = BasicDialectManager.shared
+        let previous = manager.activeDialect
+        defer {
+            manager.setActiveDialect(previous)
+            C64BasicSyntax.invalidateKeywordMatcher()
+        }
+        manager.loadDefaultPlugins()
+        manager.activateVisionBasicDialect()
+        C64BasicSyntax.invalidateKeywordMatcher()
+
+        let text = "10 END\n20 PAUSE2:SIDCLR:FORF=1TO8:PRINTTAB(3)" as NSString
+        func word(at fragment: String, offset: Int = 0) -> String {
+            TooltipProvider.basicWord(in: text, at: text.range(of: fragment).location + offset)
+        }
+        XCTAssertEqual(word(at: "PAUSE2", offset: 4), "PAUSE")
+        XCTAssertEqual(word(at: "SIDCLR"), "SIDCLR")
+        XCTAssertEqual(word(at: "FORF", offset: 2), "FOR")
+        XCTAssertEqual(word(at: "TO8"), "TO")
+        XCTAssertEqual(word(at: "TAB(", offset: 1), "TAB")
+        XCTAssertEqual(word(at: "END", offset: 2), "END")
+    }
+
     // MARK: - Framing
 
     func testFraming() throws {

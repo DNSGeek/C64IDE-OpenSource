@@ -125,7 +125,9 @@ class TooltipProvider {
 
         // Extract the word under the cursor
         let text = textView.string as NSString
-        let word = extractWord(from: text, at: charIndex)
+        let word = fileType.usesBasicHighlighting
+            ? Self.basicWord(in: text, at: glyphCharacterIndex(at: textPoint, in: textView) ?? charIndex)
+            : extractWord(from: text, at: charIndex)
 
         guard !word.isEmpty else {
             hideTooltip()
@@ -172,6 +174,33 @@ class TooltipProvider {
     }
 
     // MARK: - Word Extraction
+
+    /// The character drawn under `point`. Unlike the insertion index, this
+    /// does not move on to the next character over a glyph's right half,
+    /// which matters when no space separates a keyword from what follows.
+    private func glyphCharacterIndex(at point: NSPoint, in textView: NSTextView) -> Int? {
+        guard let layoutManager = textView.layoutManager,
+              let container = textView.textContainer else { return nil }
+        let inset = textView.textContainerInset
+        let adjusted = NSPoint(x: point.x - inset.width, y: point.y - inset.height)
+        return layoutManager.characterIndex(
+            for: adjusted, in: container, fractionOfDistanceBetweenInsertionPoints: nil)
+    }
+
+    /// The BASIC word covering `index`. BASIC needs no delimiters
+    /// (`PAUSE2`, `FORI=1TO8`), so this splits the line the same way the
+    /// highlighter does rather than at non-alphanumeric characters.
+    static func basicWord(in text: NSString, at index: Int) -> String {
+        guard index >= 0, index < text.length else { return "" }
+        let lineRange = text.lineRange(for: NSRange(location: index, length: 0))
+        let line = text.substring(with: lineRange).trimmingCharacters(in: .newlines)
+        let column = index - lineRange.location
+        guard let token = C64BasicSyntax.tokenize(line)
+            .first(where: { NSLocationInRange(column, $0.range) }) else { return "" }
+        // TAB( and SPC( are documented without the parenthesis.
+        let word = token.text.trimmingCharacters(in: .whitespaces)
+        return word.count > 1 && word.hasSuffix("(") ? String(word.dropLast()) : word
+    }
 
     /// Extracts a word-like token from the text at the given character index.
     /// Supports alphanumeric characters plus `$`, `%`, `#`, and `.` as valid word characters.
