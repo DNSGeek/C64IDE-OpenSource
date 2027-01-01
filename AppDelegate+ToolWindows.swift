@@ -277,6 +277,7 @@ extension AppDelegate {
             .init(filenameExtension: "asm")!,
             .init(filenameExtension: "s")!,
             .init(filenameExtension: "prg")!,
+            .init(filenameExtension: "vis")!,
             .init(filenameExtension: "txt")!,
         ]
         panel.allowsMultipleSelection = false

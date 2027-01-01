@@ -1028,11 +1028,25 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
         // PRG files need content-based routing: tokenized BASIC goes to the
         // editor (detokenized), ML goes to the disassembler. Extension alone
         // isn't enough — both types share the .prg extension.
-        if url.pathExtension.lowercased() == "prg" {
+        // Vision BASIC saves source as a PRG too, often named *.vis.
+        let pathExtension = url.pathExtension.lowercased()
+        if pathExtension == "prg" || pathExtension == "vis" {
             guard let data = try? Data(contentsOf: url) else {
                 let alert = NSAlert()
                 alert.messageText = "Could not read \"\(url.lastPathComponent)\""
                 alert.informativeText = "The file could not be read from disk."
+                alert.runModal()
+                return
+            }
+
+            if openVisionBASIC(data, name: url.deletingPathExtension().lastPathComponent) {
+                return
+            }
+
+            if pathExtension == "vis" {
+                let alert = NSAlert()
+                alert.messageText = "Could not open \"\(url.lastPathComponent)\""
+                alert.informativeText = "The file is not Vision BASIC source."
                 alert.runModal()
                 return
             }
@@ -1089,6 +1103,52 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
         let doc = C64Document(fileType: .basic, content: source)
         doc.customTitle = title
         show(doc)
+    }
+
+    /// Opens `data` as untitled BASIC source if it is a Vision BASIC file.
+    /// Returns false, having done nothing, if it is not.
+    @discardableResult
+    func openVisionBASIC(_ data: Data, name: String) -> Bool {
+        guard let source = VisionBasicFormat.decode(data) else { return false }
+        let baseName = name.lowercased().hasSuffix(".vis") ? String(name.dropLast(4)) : name
+        openDetokenizedBASIC(source, title: "\(baseName).bas")
+        bottomPanelController.appendBuildOutput(
+            "\(name): opened as Vision BASIC source. " +
+            "Use File → Export Vision BASIC File to save it in that format.",
+            type: .info)
+        return true
+    }
+
+    /// Writes the current BASIC document in Vision BASIC's source format.
+    @objc func exportVisionBASIC(_ sender: Any?) {
+        guard let editor = editorViewController, let textView = editor.textView else { return }
+        let doc = editor.document
+
+        let data: Data
+        do {
+            guard doc.fileType.usesBasicHighlighting else {
+                let alert = NSAlert()
+                alert.messageText = "Only BASIC documents can be exported as Vision BASIC."
+                alert.runModal()
+                return
+            }
+            data = try VisionBasicFormat.encode(textView.string)
+        } catch {
+            NSAlert(error: error).runModal()
+            return
+        }
+
+        let panel = NSSavePanel()
+        panel.title = "Export Vision BASIC File"
+        panel.allowedContentTypes = ["prg", "vis"].compactMap { UTType(filenameExtension: $0) }
+        panel.nameFieldStringValue =
+            (doc.displayTitle as NSString).deletingPathExtension + ".prg"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
     }
 
     /// Shows a document in the current tab if that is still blank, otherwise

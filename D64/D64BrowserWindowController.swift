@@ -654,6 +654,13 @@ class D64BrowserViewController: NSViewController, NSTableViewDataSource, NSTable
 
         let prgData = disk.extractPRG(entry)
 
+        if let appDelegate = NSApp.delegate as? AppDelegate,
+           appDelegate.mainWindowController?.openVisionBASIC(
+               prgData, name: sanitizeForMacOS(entry.name.lowercased())) == true {
+            statusLabel.stringValue = "Opened \"\(entry.name)\" as Vision BASIC source."
+            return
+        }
+
         if BasicTokenizer.isTokenizedBASIC(prgData) {
             // A loader stub with machine code behind it: show the BASIC
             // lines here and the code in the disassembler.

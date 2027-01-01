@@ -21,6 +21,7 @@
 		133513E02F844A5500A98A29 /* BasicAutoArrangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 133513D02F844A5500A98A29 /* BasicAutoArrangeTests.swift */; };
 		133513E12F844A5500A98A29 /* BasicCodeGenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 133513D12F844A5500A98A29 /* BasicCodeGenTests.swift */; };
 		133513E22F844A5500A98A29 /* BasicFixRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 133513D22F844A5500A98A29 /* BasicFixRegressionTests.swift */; };
+		13B5F0112F90000000000002 /* VisionBasicFormatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13B5F0112F90000000000001 /* VisionBasicFormatTests.swift */; };
 		133513E32F844A5500A98A29 /* BasicLexerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 133513D32F844A5500A98A29 /* BasicLexerTests.swift */; };
 		13C0DE012FB0000100C64ADE /* CharsetMapEditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C0DE022FB0000100C64ADE /* CharsetMapEditorTests.swift */; };
 		133513E42F844A5500A98A29 /* BasicParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 133513D42F844A5500A98A29 /* BasicParserTests.swift */; };
@@ -58,6 +59,7 @@
 		13651BE42F7215E2001749B5 /* SpriteEditorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13651BE32F7215E2001749B5 /* SpriteEditorWindowController.swift */; };
 		13651BE62F7217DC001749B5 /* CharEditorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13651BE52F7217DC001749B5 /* CharEditorWindowController.swift */; };
 		13651BE82F721B60001749B5 /* BasicRenumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13651BE72F721B60001749B5 /* BasicRenumber.swift */; };
+		13B5F0012F90000000000002 /* VisionBasicFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13B5F0012F90000000000001 /* VisionBasicFormat.swift */; };
 		13651BEC2F721E76001749B5 /* DebuggerWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13651BE92F721E76001749B5 /* DebuggerWindowController.swift */; };
 		13651BED2F721E76001749B5 /* VICEMonitorClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13651BEA2F721E76001749B5 /* VICEMonitorClient.swift */; };
 		13651BF12F735C7B001749B5 /* Disassembler6502.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13651BEE2F735C7B001749B5 /* Disassembler6502.swift */; };
@@ -150,6 +152,7 @@
 		133513D02F844A5500A98A29 /* BasicAutoArrangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasicAutoArrangeTests.swift; sourceTree = "<group>"; };
 		133513D12F844A5500A98A29 /* BasicCodeGenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasicCodeGenTests.swift; sourceTree = "<group>"; };
 		133513D22F844A5500A98A29 /* BasicFixRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasicFixRegressionTests.swift; sourceTree = "<group>"; };
+		13B5F0112F90000000000001 /* VisionBasicFormatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionBasicFormatTests.swift; sourceTree = "<group>"; };
 		133513D32F844A5500A98A29 /* BasicLexerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasicLexerTests.swift; sourceTree = "<group>"; };
 		133513D42F844A5500A98A29 /* BasicParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasicParserTests.swift; sourceTree = "<group>"; };
 		133513D52F844A5500A98A29 /* BasicShortcutExpanderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasicShortcutExpanderTests.swift; sourceTree = "<group>"; };
@@ -188,6 +191,7 @@
 		13651BE52F7217DC001749B5 /* CharEditorWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharEditorWindowController.swift; sourceTree = "<group>"; };
 		13C0DE022FB0000100C64ADE /* CharsetMapEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharsetMapEditorTests.swift; sourceTree = "<group>"; };
 		13651BE72F721B60001749B5 /* BasicRenumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasicRenumber.swift; sourceTree = "<group>"; };
+		13B5F0012F90000000000001 /* VisionBasicFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionBasicFormat.swift; sourceTree = "<group>"; };
 		13651BE92F721E76001749B5 /* DebuggerWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebuggerWindowController.swift; sourceTree = "<group>"; };
 		13651BEA2F721E76001749B5 /* VICEMonitorClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VICEMonitorClient.swift; sourceTree = "<group>"; };
 		13651BEE2F735C7B001749B5 /* Disassembler6502.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Disassembler6502.swift; sourceTree = "<group>"; };
@@ -351,6 +355,7 @@
 				133513D02F844A5500A98A29 /* BasicAutoArrangeTests.swift */,
 				133513D12F844A5500A98A29 /* BasicCodeGenTests.swift */,
 				133513D22F844A5500A98A29 /* BasicFixRegressionTests.swift */,
+				13B5F0112F90000000000001 /* VisionBasicFormatTests.swift */,
 				133513D32F844A5500A98A29 /* BasicLexerTests.swift */,
 				133513D42F844A5500A98A29 /* BasicParserTests.swift */,
 				133513D52F844A5500A98A29 /* BasicShortcutExpanderTests.swift */,
@@ -358,6 +363,7 @@
 				13BA4FD22FAEF957003331E5 /* BuildPipelineSupport.swift */,
 				13BA4FD32FAEF957003331E5 /* PluginEditorWindowController.swift */,
 				13651BE72F721B60001749B5 /* BasicRenumber.swift */,
+				13B5F0012F90000000000001 /* VisionBasicFormat.swift */,
 				13651BE02F7211DB001749B5 /* BasicTokenizer.swift */,
 				13B0C0012FF9A00100A8AF78 /* BasicPrgLayout.swift */,
 				13B0C0032FF9A00100A8AF78 /* BasicPrgLayoutTests.swift */,
@@ -709,6 +715,7 @@
 				13C0DE0C2FF8000100C64A02 /* DiagnosticUnderlineTests.swift in Sources */,
 				133513E12F844A5500A98A29 /* BasicCodeGenTests.swift in Sources */,
 				133513E22F844A5500A98A29 /* BasicFixRegressionTests.swift in Sources */,
+				13B5F0112F90000000000002 /* VisionBasicFormatTests.swift in Sources */,
 				133513E32F844A5500A98A29 /* BasicLexerTests.swift in Sources */,
 				13D1A6002FF7000100C64AE1 /* BasicSyntaxCheckerTests.swift in Sources */,
 				13D1A6002FF7000100C64AE7 /* AsmSyntaxCheckerTests.swift in Sources */,
@@ -776,6 +783,7 @@
 				13651BE22F7211DB001749B5 /* BasicTokenizer.swift in Sources */,
 				13B0C0022FF9A00100A8AF78 /* BasicPrgLayout.swift in Sources */,
 				13651BE82F721B60001749B5 /* BasicRenumber.swift in Sources */,
+				13B5F0012F90000000000002 /* VisionBasicFormat.swift in Sources */,
 				AA000004 /* C64AssemblySyntax.swift in Sources */,
 				133C39AE2F738A5E00C06C19 /* SIDModel.swift in Sources */,
 				133C39AF2F738A5E00C06C19 /* SIDEditorWindowController.swift in Sources */,
