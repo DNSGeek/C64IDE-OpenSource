@@ -48,14 +48,16 @@ extension AppDelegate {
         NSApp.appearance = AppTheme.current.nsAppearance
         BasicDialectManager.shared.loadDefaultPlugins()
         setupMainMenu()
+        // Installed before any document opens: a Vision BASIC file opened at
+        // launch switches the dialect.
+        BasicDialectManager.shared.onDialectChanged = { [weak self] in
+            C64BasicSyntax.invalidateKeywordMatcher()
+            self?.updateDialectMenuState()
+            self?.mainWindowController?.allEditors.forEach { $0.rehighlightAll() }
+        }
         openNewWindow()
         restoreSession()
         openPendingURLs()
-
-        BasicDialectManager.shared.onDialectChanged = { [weak self] in
-            C64BasicSyntax.invalidateKeywordMatcher()
-            self?.mainWindowController?.allEditors.forEach { $0.rehighlightAll() }
-        }
 
         // Silent background update check (rate-limited to once per day)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {

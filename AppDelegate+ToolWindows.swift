@@ -303,13 +303,26 @@ extension AppDelegate {
             manager.setActiveDialect(manager.availableDialects[sender.tag])
         }
 
-        if let dialectMenu = sender.menu {
-            for item in dialectMenu.items { item.state = item === sender ? .on : .off }
-        }
-
         let name = manager.activeDialect?.name ?? "Standard BASIC V2"
         mainWindowController?.bottomPanelController.appendBuildOutput(
             "BASIC dialect: \(name) (\(manager.allKeywordNames.count) keywords)", type: .info)
+    }
+
+    /// Ticks the active dialect in the BASIC Dialect menu. The dialect can
+    /// change without the menu being used, so this reads it from the manager.
+    func updateDialectMenuState() {
+        let manager = BasicDialectManager.shared
+        let activeName = manager.activeDialect?.name
+        var menus = [NSApp.mainMenu].compactMap { $0 }
+        while let menu = menus.popLast() {
+            for item in menu.items {
+                if let submenu = item.submenu { menus.append(submenu) }
+                guard item.action == #selector(selectDialect(_:)) else { continue }
+                let name = manager.availableDialects.indices.contains(item.tag)
+                    ? manager.availableDialects[item.tag].name : nil
+                item.state = name == activeName ? .on : .off
+            }
+        }
     }
 
     /// Opens the plugin directory in Finder.
