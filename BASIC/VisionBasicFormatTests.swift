@@ -29,6 +29,38 @@ final class VisionBasicFormatTests: XCTestCase {
 
     private func ascii(_ text: String) -> [UInt8] { [UInt8](text.utf8) }
 
+    // MARK: - Dialect
+
+    func testOpeningSwitchesToTheVisionBasicDialect() throws {
+        let manager = BasicDialectManager.shared
+        let previous = manager.activeDialect
+        defer { manager.setActiveDialect(previous) }
+        manager.loadDefaultPlugins()
+        manager.setActiveDialect(nil as BasicDialect?)
+
+        let source = """
+        2906 INCCNTR:CNTR=CNTR AND7
+        2908 GOSUB2920:COMP EOL,0:[BEQ2920
+        2910 SIDCLR:VOL15:PAUSE2
+        2917 ;   ** PLAYER 1 BONUS POINTS **
+        2920 DEC HAIRB1:PAUSE0,30:GOTO2906
+        """
+        let standard = BasicSyntaxChecker(dialect: manager.activeDialect).check(source)
+        XCTAssertFalse(standard.isEmpty)
+
+        XCTAssertTrue(manager.activateVisionBasicDialect())
+        XCTAssertFalse(manager.activateVisionBasicDialect(), "already active")
+        let vision = BasicSyntaxChecker(dialect: manager.activeDialect).check(source)
+        XCTAssertEqual(vision.map(\.message), [])
+
+        // An older copy of the plugin in Application Support must not hide
+        // the bundled keywords.
+        C64BasicSyntax.invalidateKeywordMatcher()
+        let words = C64BasicSyntax.tokenize("10 SIDCLR:PAUSE2:COMP")
+            .filter { $0.type == .keyword }.map(\.text)
+        XCTAssertEqual(words, ["SIDCLR", "PAUSE", "COMP"])
+    }
+
     // MARK: - Framing
 
     func testFraming() throws {

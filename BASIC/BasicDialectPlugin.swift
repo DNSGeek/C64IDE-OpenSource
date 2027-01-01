@@ -367,6 +367,20 @@ class BasicDialectManager {
         NotificationCenter.default.post(name: .basicDialectDidChange, object: nil)
     }
 
+    /// Switches to the Vision BASIC dialect, for source that is known to be
+    /// Vision BASIC. Keeps the active dialect if it already is one (the user
+    /// may have picked a particular version). Returns true if it switched.
+    @discardableResult
+    func activateVisionBasicDialect() -> Bool {
+        func isVisionBasic(_ dialect: BasicDialect) -> Bool {
+            dialect.name.hasPrefix("VisionBASIC")
+        }
+        if let activeDialect, isVisionBasic(activeDialect) { return false }
+        guard let dialect = availableDialects.first(where: isVisionBasic) else { return false }
+        setActiveDialect(dialect)
+        return true
+    }
+
     // MARK: - Keyword Lookup
 
     func isKeyword(_ word: String) -> Bool {

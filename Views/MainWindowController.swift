@@ -1111,6 +1111,11 @@ class MainWindowController: NSWindowController, NSToolbarDelegate {
     func openVisionBASIC(_ data: Data, name: String) -> Bool {
         guard let source = VisionBasicFormat.decode(data) else { return false }
         let baseName = name.lowercased().hasSuffix(".vis") ? String(name.dropLast(4)) : name
+        // Otherwise every Vision BASIC keyword is flagged and left unhighlighted.
+        if BasicDialectManager.shared.activateVisionBasicDialect(),
+           let dialect = BasicDialectManager.shared.activeDialect {
+            bottomPanelController.appendBuildOutput("BASIC dialect: \(dialect.name)", type: .info)
+        }
         openDetokenizedBASIC(source, title: "\(baseName).bas")
         bottomPanelController.appendBuildOutput(
             "\(name): opened as Vision BASIC source. " +

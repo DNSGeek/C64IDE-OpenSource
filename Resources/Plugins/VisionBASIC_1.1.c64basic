@@ -1,6 +1,6 @@
 {
   "name": "VisionBASIC 1.1",
-  "version": "1.1",
+  "version": "1.1.1",
   "author": "peepo",
   "description": "Vision BASIC 1.1, the compiled BASIC for the Commodore 64 by Dennis Osborn. Adds banked program editing, an integrated 6502 assembler, bitmap and sprite graphics, SID sound, raster interrupts, named subroutines, and REU/GeoRAM/SuperCPU memory commands. Token values extracted from the table at $AC31 in VISION BASIC.VEX; keyword documentation from the Vision BASIC Cheat Sheet.",
   "url": "https://www.visionbasic.net",
