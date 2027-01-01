@@ -389,6 +389,22 @@ themes.
 
 ---
 
+### Vision BASIC files
+
+Vision BASIC saves source in its own PRG layout, which is not a CBM BASIC
+program. **File → Open…** (`.prg` or `.vis`), the disk browser and the tape
+browser recognise it by content and open it as an untitled BASIC document.
+**File → Export Vision BASIC File…** writes the current BASIC document back in
+that layout; plain **Save** still writes text.
+
+Every line needs its own line number from 0 to 63999. Export stops with a
+message, rather than dropping anything, if a line is unnumbered, repeated,
+empty, longer than 255 bytes once tokenized, or contains a character with no
+PETSCII equivalent.
+
+The format was worked out from sample files. **Loading an exported file in
+Vision BASIC itself has not been tested**, so keep your original.
+
 ## 5. BASIC dialects and plugins
 
 **Tools → BASIC Dialect** selects which BASIC the IDE tokenizes, highlights and

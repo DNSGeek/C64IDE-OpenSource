@@ -88,6 +88,9 @@ extension AppDelegate {
         let saveAs = NSMenuItem(title: "Save As…", action: #selector(MainWindowController.saveDocumentAs(_:)), keyEquivalent: "S")
         saveAs.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(saveAs)
+        menu.addItem(NSMenuItem(title: "Export Vision BASIC File…",
+                                action: #selector(MainWindowController.exportVisionBASIC(_:)),
+                                keyEquivalent: ""))
         menu.addItem(.separator())
         let saveProject = NSMenuItem(title: "Save Project", action: #selector(saveProject(_:)), keyEquivalent: "s")
         saveProject.keyEquivalentModifierMask = [.command, .option]

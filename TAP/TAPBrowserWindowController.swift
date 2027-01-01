@@ -930,6 +930,12 @@ class TAPBrowserViewController: NSViewController,
             statusLabel.stringValue = "Could not decode \"\(entry.name)\" — data may be damaged."
             return
         }
+        let appDelegate = NSApp.delegate as? AppDelegate
+        if appDelegate?.mainWindowController?.openVisionBASIC(
+            prgData, name: sanitizeForMacOS(entry.name.lowercased())) == true {
+            statusLabel.stringValue = "Opened \"\(entry.name)\" as Vision BASIC source."
+            return
+        }
         // External dependency: BasicTokenizer
         if BasicTokenizer.isTokenizedBASIC(prgData) {
             // A loader stub with machine code behind it: show the BASIC
@@ -939,7 +945,6 @@ class TAPBrowserViewController: NSViewController,
             let basicData = machineCode?.basicPortion(of: prgData) ?? prgData
 
             if let source = BasicTokenizer.detokenize(basicData) {
-                let appDelegate = NSApp.delegate as? AppDelegate
                 appDelegate?.mainWindowController?.openDetokenizedBASIC(
                     source, title: "\(sanitizeForMacOS(entry.name.lowercased())).bas")
                 if let layout = machineCode {
