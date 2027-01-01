@@ -87,6 +87,14 @@ struct BasicDialect: Codable {
 
     // ── Computed Helpers ──────────────────────────────────
 
+    /// True for dialects with inline assembly (Vision BASIC): `[...]` holds
+    /// 6502 code, `ASSEM ... BASIC` switches modes and `;` starts a comment.
+    var usesInlineAssembly: Bool {
+        guard !(assemblerMnemonics ?? []).isEmpty else { return false }
+        let names = Set(keywords.map { $0.keyword.uppercased() })
+        return names.contains("ASSEM") && names.contains("BASIC")
+    }
+
     /// The declared target machine, or `nil` when the plugin omits `machine`
     /// or names one the IDE has no run target for (e.g. CBM-II).
     var targetMachine: BasicMachine? {

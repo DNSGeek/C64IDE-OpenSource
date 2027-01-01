@@ -1296,8 +1296,47 @@ struct C64BasicSyntax {
         // Tokenize the rest of the line
         var isAfterRem = false
 
+        // Inline-assembly dialects (Vision BASIC): `;` comments and `[...]`.
+        let dialect = BasicDialectManager.shared.activeDialect
+        let mnemonics: Set<String> = dialect?.usesInlineAssembly == true
+            ? Set(dialect?.assemblerMnemonics ?? []) : []
+        let contentStart = pos
+        var inAssembly = false
+
+        /// True when only spaces separate `pos` from the start of the
+        /// statement: the start of the line, `:` or (for mnemonics) `[`.
+        func startsStatement(_ pos: Int, orBracket: Bool) -> Bool {
+            var i = pos - 1
+            while i >= contentStart && nsLine.character(at: i) == 0x20 { i -= 1 }
+            if i < contentStart { return true }
+            let c = nsLine.character(at: i)
+            return c == 0x3A /* : */ || (orBracket && c == 0x5B /* [ */)
+        }
+
         while pos < length {
             let ch = nsLine.character(at: pos)
+
+            if !mnemonics.isEmpty {
+                if ch == 0x5B { inAssembly = true }
+                if ch == 0x5D { inAssembly = false }
+                if ch == 0x3B && (inAssembly || startsStatement(pos, orBracket: false)) {
+                    tokens.append(SyntaxToken(
+                        range: NSRange(location: pos, length: length - pos),
+                        type: .comment,
+                        text: nsLine.substring(from: pos)
+                    ))
+                    break
+                }
+                if inAssembly && pos + 3 <= length && startsStatement(pos, orBracket: true) {
+                    let range = NSRange(location: pos, length: 3)
+                    let word = nsLine.substring(with: range)
+                    if mnemonics.contains(word.uppercased()) {
+                        tokens.append(SyntaxToken(range: range, type: .keyword, text: word))
+                        pos += 3
+                        continue
+                    }
+                }
+            }
 
             if isAfterRem {
                 // Everything after REM is a comment

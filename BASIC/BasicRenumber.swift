@@ -14,6 +14,135 @@ public struct BasicLine {
     public let range: NSRange
 }
 
+// MARK: - Inline-Assembly Line References
+
+/// Finds line-number references in dialects with inline assembly
+/// (Vision BASIC). Its source is usually written crunched (`GOSUB9200`,
+/// `THEN10100`, `BNE9270`), so nothing here needs a space or word boundary.
+enum InlineAssemblyReferences {
+
+    struct Reference {
+        /// Character offsets within the line content.
+        let range: Range<Int>
+        let line: Int
+        /// The keyword or mnemonic that takes the number; "POINT" for `POINT x=n`.
+        let keyword: String
+    }
+
+    static let branches = ["BCC", "BCS", "BEQ", "BMI", "BNE", "BPL", "BVC", "BVS"]
+
+    /// Which arguments are line numbers: nil for all of them, else only the Nth.
+    private static let keywords: [(name: String, argument: Int?)] =
+        ["GOTO", "GOSUB", "THEN", "ELSE", "RESTORE", "RUN", "LIST"].map { ($0, nil) }
+        + ["DESC", "TRAP", "DO", "JMP", "JSR"].map { ($0, 1) }
+        + branches.map { ($0, 1) }
+        + [("INTERRUPT", 2)]
+
+    /// The line content with strings and comments blanked, one element per
+    /// character so offsets still match. `;` is a comment only at the start of
+    /// a statement or inside `[...]`; elsewhere it separates PRINT items.
+    /// Letters are upper-cased.
+    static func mask(_ content: String) -> [Character] {
+        var out: [Character] = content.map { ch in
+            if let a = ch.asciiValue, a >= 0x61, a <= 0x7A {
+                return Character(UnicodeScalar(a - 0x20))
+            }
+            return ch
+        }
+        var quoted = false
+        var inAssembly = false
+        var previous: Character?
+        var i = 0
+        func blank(from start: Int) {
+            for j in start..<out.count { out[j] = " " }
+        }
+        while i < out.count {
+            let c = out[i]
+            if quoted || c == "\"" {
+                if c == "\"" { quoted.toggle() }
+                out[i] = " "
+                previous = "\""
+            } else if c == ";" && (inAssembly || previous == nil || previous == ":") {
+                blank(from: i)
+                break
+            } else if out[i...].starts(with: "REM") {
+                blank(from: i + 3)
+                break
+            } else {
+                if c == "[" { inAssembly = true }
+                if c == "]" { inAssembly = false }
+                if c != " " && c != "\t" { previous = c }
+            }
+            i += 1
+        }
+        return out
+    }
+
+    /// Every line-number reference in a line's content, in position order.
+    static func find(in content: String) -> [Reference] {
+        let code = mask(content)
+        var found: [Reference] = []
+
+        func skipSpaces(_ pos: inout Int) {
+            while pos < code.count && code[pos] == " " { pos += 1 }
+        }
+        func number(_ pos: inout Int) -> (Range<Int>, Int)? {
+            let start = pos
+            while pos < code.count && code[pos].isASCII && code[pos].isNumber { pos += 1 }
+            guard let value = Int(String(code[start..<pos])) else { return nil }
+            return (start..<pos, value)
+        }
+
+        for (name, argument) in keywords {
+            for at in code.indices where code[at...].starts(with: name) {
+                var pos = at + name.count
+                var index = 0
+                while true {
+                    skipSpaces(&pos)
+                    guard let (range, value) = number(&pos) else { break }
+                    index += 1
+                    if argument == nil || argument == index {
+                        found.append(Reference(range: range, line: value, keyword: name))
+                    }
+                    skipSpaces(&pos)
+                    guard pos < code.count, code[pos] == "," else { break }
+                    pos += 1
+                }
+            }
+        }
+
+        // POINT var=line  /  POINT TAG a=line,TAG b=line
+        for at in code.indices where code[at...].starts(with: "POINT") {
+            var pos = at
+            while pos < code.count && code[pos] != ":" {
+                if code[pos] == "=" {
+                    pos += 1
+                    skipSpaces(&pos)
+                    if let (range, value) = number(&pos) {
+                        found.append(Reference(range: range, line: value, keyword: "POINT"))
+                    }
+                } else {
+                    pos += 1
+                }
+            }
+        }
+
+        return found.sorted { $0.range.lowerBound < $1.range.lowerBound }
+    }
+
+    /// `content` with every reference that appears in `mapping` rewritten.
+    static func renumber(_ content: String, mapping: [Int: Int]) -> String {
+        var chars = Array(content)
+        // Right to left so earlier offsets stay valid.
+        for reference in find(in: content).reversed() {
+            if let new = mapping[reference.line] {
+                chars.replaceSubrange(reference.range, with: Array(String(new)))
+            }
+        }
+        return String(chars)
+    }
+}
+
 // MARK: - Renumber Engine
 
 /// Provides functionality to renumber BASIC lines and update their references.
@@ -72,7 +201,8 @@ public class BasicRenumber {
     ///   - startLine: The starting line number for the renumbering sequence.
     ///   - step: The increment between line numbers.
     /// - Returns: A `RenumberResult` containing the new source and any errors.
-    public static func renumberAll(source: String, startLine: Int = 10, step: Int = 10) -> RenumberResult {
+    static func renumberAll(source: String, startLine: Int = 10, step: Int = 10,
+                            dialect: BasicDialect? = BasicDialectManager.shared.activeDialect) -> RenumberResult {
         let lines = parseLines(source)
         guard !lines.isEmpty else { return RenumberResult(newSource: source, changeCount: 0, errors: []) }
 
@@ -84,7 +214,7 @@ public class BasicRenumber {
             newNum += step
         }
 
-        return applyRenumber(source: source, lines: lines, mapping: mapping)
+        return applyRenumber(source: source, lines: lines, mapping: mapping, dialect: dialect)
     }
 
     // MARK: - Selection Renumber
@@ -97,11 +227,12 @@ public class BasicRenumber {
     ///   - startLine: The starting line number for the renumbering sequence.
     ///   - step: The increment between line numbers.
     /// - Returns: A `RenumberResult` containing the new source and any errors.
-    public static func renumberSelection(
+    static func renumberSelection(
         source: String,
         selectedRange: NSRange,
         startLine: Int = 10,
-        step: Int = 10
+        step: Int = 10,
+        dialect: BasicDialect? = BasicDialectManager.shared.activeDialect
     ) -> RenumberResult {
         let allLines = parseLines(source)
         guard !allLines.isEmpty else { return RenumberResult(newSource: source, changeCount: 0, errors: []) }
@@ -149,7 +280,7 @@ public class BasicRenumber {
             newNum += step
         }
 
-        return applyRenumber(source: source, lines: allLines, mapping: mapping)
+        return applyRenumber(source: source, lines: allLines, mapping: mapping, dialect: dialect)
     }
 
     // MARK: - Apply Renumber
@@ -158,7 +289,9 @@ public class BasicRenumber {
     /// Walks the ORIGINAL source lines: blank lines and unnumbered text are
     /// preserved verbatim - rebuilding from the parsed lines alone silently
     /// deleted them from the user's document.
-    private static func applyRenumber(source: String, lines: [BasicLine], mapping: [Int: Int]) -> RenumberResult {
+    private static func applyRenumber(source: String, lines: [BasicLine], mapping: [Int: Int],
+                                      dialect: BasicDialect?) -> RenumberResult {
+        let inlineAssembly = dialect?.usesInlineAssembly ?? false
         var changeCount = 0
         var newLines: [String] = []
         var k = 0   // next parsed (numbered) line, in source order
@@ -174,7 +307,9 @@ public class BasicRenumber {
             let newNum = mapping[line.lineNumber] ?? line.lineNumber
 
             // Update line references in the content
-            let updatedContent = updateLineReferences(in: line.content, mapping: mapping)
+            let updatedContent = inlineAssembly
+                ? InlineAssemblyReferences.renumber(line.content, mapping: mapping)
+                : updateLineReferences(in: line.content, mapping: mapping)
 
             if newNum != line.lineNumber || updatedContent != line.content {
                 changeCount += 1
